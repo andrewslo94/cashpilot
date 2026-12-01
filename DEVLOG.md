@@ -161,3 +161,43 @@ adjusted it. The test file now checks all of these automatically:
   concentration alarm.
 - PLANTED_ISSUES.md also lists what should NOT be flagged, so we can catch false alarms
   (especially on the healthy Riverbend sample).
+
+---
+
+## 2026-12-01 - Step 3a: Storage and business profiles (logic layer)
+
+**What I asked the coding agent to do:** Start Step 3 (Feature 1: profiles, storage, audit log,
+input helpers). It needed about 8 files, so the agent split it into 3a (logic) and 3b (menus) to
+follow the 4-5-files-per-step rule.
+
+**What was built:**
+- `cashpilot/__init__.py` makes `cashpilot/` a package and explains the rule that the package
+  has no menus.
+- `cashpilot/storage.py` handles where files live, safe JSON reading and saving, folder names
+  ("slugs"), listing and safely deleting business folders, and the audit log (`audit_log.csv`).
+- `cashpilot/profile.py` handles:
+  - industry templates
+  - building and checking profiles; every value is validated and all problems are listed at
+    once in plain English
+  - creating a business and loading or resetting sample businesses
+  - combining config.json defaults with each business's own settings
+  - editing values and loans, with every change written to the audit log
+- `tests/test_storage.py` (14 tests) and `tests/test_profile.py` (30 tests), for 72 tests in
+  total. All tests use temporary folders and never touch the real `businesses/` folder.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:** All tests passed on the first run. The agent confirmed the tests
+didn't create a real `businesses/` folder, then tried the code by hand (load a sample, change a
+target, try invalid values). The invalid values were rejected with clear reasons.
+
+**Decisions made and why:**
+- Profiles are plain dictionaries saved as JSON, not classes, so they're easy to read, save, and
+  explain.
+- Validation returns all problems at once, so the user can fix everything in one go instead of
+  one error at a time.
+- Each loan's monthly payment must be more than its monthly interest. Otherwise the loan would
+  never be paid off, which is almost certainly a typo.
+- Resetting a sample business deletes only that sample's folder, and never a real business that
+  happens to have the same name. It's also refused for any folder outside `businesses/`.
+- Renaming a business keeps its folder name, so nothing that points to the folder breaks.

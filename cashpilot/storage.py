@@ -1,0 +1,192 @@
+"""
+Storage: where CashPilot keeps its files, and how it reads and writes them.
+
+Each business has its own folder, businesses/<slug>/ (spec section 7). It
+holds profile.json, budget.json, audit_log.csv, and, as later steps are built,
+transactions, rules, decisions, scenarios, flag reviews, and reports.
+
+This module only handles files. It never asks the user anything or prints
+anything, so it can be tested on its own.
+"""
+
+import csv
+import json
+import re
+import shutil
+from datetime import datetime
+from pathlib import Path
+
+# ---------------------------------------------------------------------------
+# Where things live
+# ---------------------------------------------------------------------------
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+CONFIG_PATH = PROJECT_ROOT / "config.json"
+TEMPLATES_DIR = PROJECT_ROOT / "templates"
+SAMPLE_DATA_DIR = PROJECT_ROOT / "sample_data"
+SAMPLE_PROFILES_DIR = SAMPLE_DATA_DIR / "sample_profiles"
+BUSINESSES_DIR = PROJECT_ROOT / "businesses"
+
+# File names inside each business folder
+PROFILE_FILE = "profile.json"
+BUDGET_FILE = "budget.json"
+AUDIT_LOG_FILE = "audit_log.csv"
+REPORTS_FOLDER = "reports"
+
+# The audit log's columns, and every action it may record (spec section 4,
+# plus "business_created").
+AUDIT_COLUMNS = ["timestamp", "action", "details"]
+AUDIT_ACTIONS = [
+    "business_created", "import", "rule_created", "budget_saved", "flag_reviewed",
+    "decision_saved", "scenario_saved", "report_generated", "settings_changed",
+]
+
+
+class StorageError(Exception):
+    """A file problem CashPilot expects and can explain, such as a damaged file."""
+
+
+# ---------------------------------------------------------------------------
+# JSON files
+# ---------------------------------------------------------------------------
+
+def read_json(path, default=None):
+    """
+    Read a JSON file and return its contents.
+
+    If the file doesn't exist, returns `default`. Raises StorageError if the
+    file exists but can't be read or isn't valid JSON.
+    """
+    path = Path(path)
+    if not path.exists():
+        return default
+    try:
+        with open(path, encoding="utf-8") as file:
+            return json.load(file)
+    except json.JSONDecodeError as error:
+        raise StorageError(f"{path.name} is damaged and can't be read "
+                           f"(problem on line {error.lineno}).") from error
+    except OSError as error:
+        raise StorageError(f"Couldn't open {path.name}: {error.strerror}.") from error
+
+
+def write_json(path, data):
+    """
+    Save data to a JSON file.
+
+    The data goes into a temporary file first, which then replaces the real
+    file in one step. If the program stops halfway, the old file is still intact.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = path.with_name(path.name + ".tmp")
+    try:
+        with open(temp_path, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=2)
+            file.write("\n")
+        temp_path.replace(path)
+    except OSError as error:
+        raise StorageError(f"Couldn't save {path.name}: {error.strerror}.") from error
+
+
+def load_config(config_path=CONFIG_PATH):
+    """Read the global default settings from config.json."""
+    config = read_json(config_path)
+    if not isinstance(config, dict):
+        raise StorageError("config.json is missing or not in the expected format. "
+                           "It belongs in the main CashPilot folder.")
+    return config
+
+
+# ---------------------------------------------------------------------------
+# Business folders
+# ---------------------------------------------------------------------------
+
+def slugify(name):
+    """
+    Turn a business name into a safe folder name: lowercase letters, numbers,
+    and underscores. Example: "Riverbend Coffee Co." becomes "riverbend_coffee_co".
+    """
+    return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+
+
+def business_folder(slug, businesses_dir=BUSINESSES_DIR):
+    """Return the folder path for a business."""
+    return Path(businesses_dir) / slug
+
+
+def list_businesses(businesses_dir=BUSINESSES_DIR):
+    """
+    Return every saved business as a list of dictionaries with "slug",
+    "business_name", "is_sample", and "readable", sorted by name.
+
+    A folder whose profile.json is damaged is still listed (readable=False),
+    so the user sees it and gets a clear message if they try to open it.
+    """
+    businesses_dir = Path(businesses_dir)
+    if not businesses_dir.exists():
+        return []
+    found = []
+    for folder in businesses_dir.iterdir():
+        if not (folder / PROFILE_FILE).exists():
+            continue
+        try:
+            profile = read_json(folder / PROFILE_FILE)
+        except StorageError:
+            profile = None
+        if isinstance(profile, dict) and isinstance(profile.get("business_name"), str):
+            found.append({"slug": folder.name, "business_name": profile["business_name"],
+                          "is_sample": bool(profile.get("is_sample")), "readable": True})
+        else:
+            found.append({"slug": folder.name, "business_name": f"{folder.name} (can't read profile)",
+                          "is_sample": False, "readable": False})
+    return sorted(found, key=lambda business: business["business_name"].lower())
+
+
+def delete_business_folder(folder, businesses_dir=BUSINESSES_DIR):
+    """
+    Delete one business's folder and everything in it.
+
+    As a safety check, refuses to delete anything that isn't directly inside
+    the businesses folder.
+    """
+    folder = Path(folder).resolve()
+    if folder.parent != Path(businesses_dir).resolve() or not folder.is_dir():
+        raise StorageError("CashPilot only deletes business folders inside the businesses folder.")
+    shutil.rmtree(folder)
+
+
+# ---------------------------------------------------------------------------
+# Audit log (one CSV file per business)
+# ---------------------------------------------------------------------------
+
+def append_audit(folder, action, details, now=None):
+    """
+    Add one row to a business's audit log: when it happened, what kind of
+    action it was, and the details. `now` lets tests use a fixed time.
+    """
+    if action not in AUDIT_ACTIONS:
+        raise ValueError(f"Unknown audit action: {action}")
+    timestamp = (now or datetime.now()).strftime("%Y-%m-%d %H:%M:%S")
+    path = Path(folder) / AUDIT_LOG_FILE
+    is_new_file = not path.exists()
+    try:
+        with open(path, "a", encoding="utf-8", newline="") as file:
+            writer = csv.writer(file)
+            if is_new_file:
+                writer.writerow(AUDIT_COLUMNS)
+            writer.writerow([timestamp, action, details])
+    except OSError as error:
+        raise StorageError(f"Couldn't write to the activity history: {error.strerror}.") from error
+
+
+def read_audit_log(folder):
+    """Return the audit log as a list of dictionaries, oldest first ([] if none yet)."""
+    path = Path(folder) / AUDIT_LOG_FILE
+    if not path.exists():
+        return []
+    try:
+        with open(path, encoding="utf-8", newline="") as file:
+            return list(csv.DictReader(file))
+    except (OSError, csv.Error) as error:
+        raise StorageError(f"Couldn't read the activity history: {error}.") from error
