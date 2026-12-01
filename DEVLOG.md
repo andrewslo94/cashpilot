@@ -76,3 +76,40 @@ Python 3.10+. We pinned pandas 2.3.3 instead, which supports Python 3.10 through
 - `businesses/` is git-ignored because it holds data created at runtime. Sample businesses are
   rebuilt from `sample_data/` whenever they're loaded, so nothing is lost.
 - I run all git commands myself; the agent only suggests the commit command.
+
+---
+
+## 2026-12-01 - Step 2a: Industry templates
+
+**What I asked the coding agent to do:** Build the four industry templates (coffee shop, SaaS
+startup, service agency, general small business). Each one has categories, keyword rules,
+default targets, and industry KPIs.
+
+**What was built:**
+- `templates/coffee_shop.json`, `saas_startup.json`, `service_agency.json`,
+  `general_small_business.json`. Each has 20-23 categories that cover every category type, so
+  any transaction has somewhere to go. Each has 77-96 keyword rules in priority order (first
+  match wins), default margin targets, and 3-4 industry KPIs with plain-English descriptions.
+- `tests/test_templates.py`: 11 automated checks. They cover required fields, valid category
+  types, rules that point to real categories, no repeated keywords, valid KPIs, and no rule
+  "hidden" behind an earlier rule that would always match first.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- Plain substring matching would put "FIRST NATIONAL BANK" under Taxes (it contains "IRS") and
+  "PARENT CO" under Rent (it contains "RENT"). We decided keywords must match at the start of a
+  word.
+- Rule order matters. For example, "MAINTENANCE FEE" (a bank fee) must come before
+  "MAINTENANCE" (repairs). The new test catches this mistake automatically. We confirmed it
+  fails on a deliberately wrong order.
+
+**Decisions made and why:**
+- Rules are a flat list of keyword-to-category pairs, the same format as each business's custom
+  `rules.json`, so there's only one rule format to understand.
+- Investment and transfer rules come first in every template, so "LOAN PROCEEDS" or
+  "SEED ROUND" isn't mistaken for a loan payment or a sale.
+- Default targets (for example, 65% gross margin for a coffee shop) are rough starting points
+  that the owner edits in Settings. They're not presented as official industry benchmarks.
+- KPIs are described by "kind" (for example, "ingredient cost as % of revenue"), so one
+  calculation in Step 6 can serve many templates.

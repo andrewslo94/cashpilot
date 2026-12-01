@@ -560,7 +560,8 @@ Submit as PDF or Word.
 ---
 
 ## 15. Current status
-- **Step 1 — Setup:** built 2026-12-01, waiting for my test confirmation. **Next: Step 2a — Industry templates.**
+- **Step 1 — Setup:** done 2026-12-01.
+- **Step 2a — Industry templates:** built 2026-12-01, waiting for my test confirmation. **Next: Step 2b — Sample data generator.**
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -577,3 +578,5 @@ Submit as PDF or Word.
 7. **Terminal output uses plain-text markers** (`[OK]`, `[X]`, `[CRITICAL]`, `[WARNING]`, `[INFO]`) for Windows compatibility; ✅/❌/⚠ appear only in HTML reports.
 8. **Cash cushion "operating outflows"** = COGS + operating_expense + payroll + tax (not debt service, capex, owner draws, or financing).
 9. **Pinned packages:** pandas 2.3.3 (pandas 3.x requires Python 3.11+, which would break the "Python 3.10+" requirement) and seaborn 0.13.2.
+10. **Rule keywords match at the start of a word** (case-insensitive): "RENT" matches "RENT" and "RENTAL" but not "PARENT" or "CURRENT"; "IRS" doesn't match "FIRST". Implemented in Step 5; the same rule is used in `tests/test_templates.py`.
+11. **Template format** (`templates/*.json`): `template_id`, `name`, `description`, `default_targets` {`target_gross_margin_pct`, `target_net_margin_pct`}, `categories` [{`name`, `type`}], `rules` [{`keyword`, `category`}] in priority order (first match wins; same format as a business's `rules.json`), and `kpis` [{`kind`, `label`, `description`, plus `type` or `category` when the kind needs one]. KPI kinds: `average_daily_revenue`, `type_pct_of_revenue`, `category_pct_of_revenue`, `revenue_growth_mom_pct`, `monthly_burn`, `runway_months`, `top_customer_share_pct` (calculated in Step 6; burn and runway in Step 7). Default targets are rough starting points the owner can edit, not sourced benchmarks.
