@@ -1,0 +1,579 @@
+# CashPilot — A Virtual CFO for Small Businesses
+## Complete Project Specification for Claude Code
+
+> Read this entire file before doing anything. It is the single source of truth for this project.
+> If anything here is unclear or seems contradictory, **ask me before coding** — do not guess.
+
+---
+
+## 0. Quick summary (read first)
+
+- **What:** A menu-driven Python command-line tool that acts as a "virtual CFO" for any small business (coffee shop, tech startup, service agency, etc.).
+- **Why:** Small business owners have bank data but no financial expertise or CFO. CashPilot turns their transactions into budgets, forecasts, risk warnings, decision comparisons, and stakeholder reports.
+- **For:** INFO SYS 201 (AI in Business) capstone. I build it with you (a coding agent). The app itself uses **no AI and no internet**.
+- **Allowed packages:** Python standard library, **pandas**, **seaborn** (matplotlib comes with seaborn). Nothing else.
+- **Who I am:** student in a group of 2 (I do all the coding with you; my partner builds the presentation), basic Python, Mac + VS Code. Explain things simply.
+- **Deadline:** within 2 weeks of 2026-12-01 (exact date TBD — see §15).
+- **Golden rules:** small steps → I test → I confirm → next step. Never invent numbers. Every forecast states its assumptions. Every flag explains why.
+
+---
+
+## 1. About me and how to work with me
+
+### 1.1 About me
+- Group of 2: I do all the coding with the coding agent; my partner builds the presentation from my progress updates. I understand basic Python (variables, functions, loops, lists/dicts, simple file I/O) but I'm not advanced.
+- When you introduce a new concept (e.g., a class, a dataclass, `pathlib`, `json`, pandas `groupby`, `unittest`), explain in 1–3 sentences what it is and why we need it.
+- I'm on a **Mac**, using **VS Code** and its integrated terminal. Use `python3` before the virtual environment is active and `python` once `(.venv)` is active.
+- I must be able to explain every part of the code and every design decision to my professor. Favor clarity over cleverness.
+
+### 1.2 Working rules (follow strictly)
+1. **One step at a time** (see §13 build order). Do not build ahead.
+2. **Create or change no more than ~4–5 files per step**, then stop.
+3. At the end of every step, report in this format:
+   - **FILES:** each file created/changed, and whether it was new, fully replaced, or partially edited.
+   - **PURPOSE:** what each file does and how it connects to the others.
+   - **HOW TO RUN:** exact terminal command(s).
+   - **HOW TO TEST:** exact actions and the expected output/behavior.
+   - **POTENTIAL ERRORS:** common problems and fixes.
+4. **Wait for my confirmation** that testing succeeded before starting the next step.
+5. **Ask before** installing packages, deleting files, renaming/moving files, or changing the architecture.
+6. When I report an error, use the actual error message to find the specific cause and fix only that. Do not rewrite working code.
+7. Keep code simple, readable, and commented. Small functions with docstrings. No unnecessary abstractions, frameworks, or "clever" one-liners.
+8. **Never invent data or results.** All numbers come from the data files and the formulas in §6. If data is missing, say so clearly in the output.
+9. After every completed step, append an entry to `DEVLOG.md` (format in §11.3).
+10. At the end of each working step, suggest a git commit with a clear message.
+11. Keep §15 "Current status" in this file updated.
+12. If you believe something in this spec is a bad idea or won't work, tell me and explain why before deviating.
+
+---
+
+## 2. The product
+
+### 2.1 Problem
+Most small businesses can't afford a CFO (often $150K+/year) and owners aren't trained in finance. They have bank transactions but no clear answer to:
+- Am I profitable, and where is my money going?
+- Am I sticking to my budget?
+- How long will my cash last?
+- What risks am I exposed to?
+- Can I afford this purchase / hire / loan, and how should I fund it?
+- How do I explain my numbers to a lender, investor, or board?
+
+### 2.2 Intended users
+- **Primary:** owner/operator of a small business with roughly 1–50 employees and no in-house finance staff. Examples included as templates: a coffee shop/restaurant, an early-stage tech (SaaS) startup, a service business/agency.
+- **Secondary:** the people the owner reports to — lenders, investors, a board/advisors — via generated reports.
+
+### 2.3 Solution in one sentence
+CashPilot turns a business's bank transactions into a monthly financial routine — **set up → import → budget & performance → cash forecast → risk check → decision lab → stress test → stakeholder reports** — so the owner can make better money decisions with less effort.
+
+### 2.4 Design principle (required by the assigned reading)
+The course reading, *"When Using AI Leads to Brain Fry"* (Bedard et al.), warns that tools can create new demands on people's attention. **CashPilot must reduce the owner's mental load, not add to it.**
+- Every major screen and every report **leads with "3 things to know"** — the most important items, ranked by severity (§6.10).
+- Show summaries first; details only if the user chooses to see them.
+- Every flag says **what** happened, **why** it matters, and **what to consider doing**.
+- Avoid walls of numbers. Round sensibly for display (whole dollars, one-decimal percentages).
+- Defaults should work out of the box; settings are optional.
+
+### 2.5 What CashPilot is NOT (guardrails)
+- **Not financial, investment, legal, or tax advice.** Show this disclaimer on the welcome screen and in every report: *"CashPilot provides decision support based on your data and stated assumptions. It is not financial, legal, or tax advice. Consult a qualified professional before major decisions."*
+- It does **not** tell the user what to do. It compares options against the user's own criteria and shows trade-offs (e.g., "Meets your criteria" / "Does not meet your criteria because…").
+- It does **not** produce SEC filings (10-K/10-Q), audited statements, tax returns, or legal documents. These are out of scope (small private businesses don't file them, and they require professionals).
+- **Cash-basis only:** CashPilot works from bank transactions (money in/out). State this assumption in reports.
+
+---
+
+## 3. The 8 core features (detailed specifications)
+
+Each feature has a **Definition of Done (DoD)**. A feature is not finished until every DoD item works and has tests.
+
+### Feature 1 — Business Setup (profiles & industry templates)
+**Purpose:** Makes CashPilot work for any business, not one specific company.
+
+**Behavior:**
+- On launch, the user chooses: open an existing business, create a new business, or load a sample business.
+- Creating a business asks for: business name, industry template (from `templates/`), starting cash balance and as-of date, target gross margin %, target net margin %, minimum cash cushion (in months of operating expenses, default 2), annual discount rate for decisions (default 10%), loan approval/large-payment threshold in $ (default $5,000), and optionally existing loans (name, current balance, annual interest rate, monthly payment, remaining months).
+- Industry templates (JSON) provide: category list with types, default keyword rules, default targets, and industry KPIs. Ship three templates:
+  - `coffee_shop.json` (food & beverage; tracks cost of goods/ingredients, gross margin, average daily sales)
+  - `saas_startup.json` (subscription revenue, cloud hosting, payroll-heavy; tracks monthly burn and runway)
+  - `service_agency.json` (client revenue, contractors, software; tracks client concentration)
+- Plus a `general_small_business.json` fallback template.
+- Each business is stored in its own folder: `businesses/<business_slug>/` (see §7). The user can switch between businesses from the main menu.
+- Settings menu lets the user edit profile values later.
+
+**DoD:** create/open/switch businesses; profile saved to `profile.json` and reloaded on restart; all inputs validated (no negative cash cushion, percentages 0–100, etc.); template choice applies its categories and rules.
+
+### Feature 2 — Import & Categorize Transactions
+**Purpose:** Turn raw bank exports into clean, categorized data.
+
+**Input CSV format** (documented in README):
+- Required columns: `date`, `description`, `amount`
+- Optional columns: `counterparty` (customer/vendor name), `account`
+- `amount`: positive = money in, negative = money out.
+- Accept dates as `YYYY-MM-DD` or `MM/DD/YYYY`. Column names are case-insensitive and whitespace-trimmed.
+
+**Validation (never crash):**
+- Missing required column → clear error naming the missing column; import stops.
+- File not found / empty file / not a CSV → clear error; return to menu.
+- Row-level problems (unparseable date, non-numeric amount, blank description, zero amount) → skip that row and list it in an **import report** (row number, problem, original values).
+- Exact duplicate rows already imported (same date, description, amount) → skip and count them so re-importing the same file doesn't double-count.
+- After import, show a summary: rows read, imported, skipped (by reason), date range, total in, total out.
+
+**Categorization (rules engine):**
+- Each category has a **type**: `revenue`, `cogs` (cost of goods sold), `operating_expense`, `payroll`, `debt_service`, `capital_expenditure`, `owner_draw`, `tax`, `transfer`, `uncategorized`.
+- Rules are case-insensitive keyword matches on `description` (e.g., `"SYSCO" → "Ingredients & Supplies"`). First match wins; business-specific custom rules (`rules.json`) are checked before template rules.
+- **Review uncategorized** screen: shows uncategorized transactions grouped by similar description; the user picks a category, and can choose to save a new rule so future imports auto-categorize. Log rule creation to the audit log.
+- `transfer` and `owner_draw` are excluded from profit calculations; `capital_expenditure` and `debt_service` are shown separately from operating expenses (see §6).
+
+**DoD:** imports sample files; malformed sample file produces a correct import report; re-import doesn't duplicate; uncategorized review saves rules that persist and apply to the next import.
+
+### Feature 3 — Budget & Performance Tracking (FP&A)
+**Purpose:** Plan spending and compare actual results to targets.
+
+**Behavior:**
+- **Build budget:** monthly budget amount per category. Options: (a) auto-suggest from the trailing 3-month average actuals, (b) enter manually, (c) adjust suggested values by %. Saved to `budget.json`. Budgets apply to all future months unless edited.
+- **Monthly P&L** (cash-basis) for any selected month: Revenue; COGS; Gross Profit and Gross Margin %; Operating expenses by category (including payroll); Operating Income (EBITDA-style, cash basis); Debt service; Net Cash Income; plus memo lines for capital expenditures and owner draws. Show change vs prior month ($ and %).
+- **Budget vs. Actual** table per category: budget, actual, variance $, variance %, status (On track / Over budget / Under target).
+- **Targets check:** gross margin vs target, net margin vs target.
+- **Trend view:** last 6–12 months of revenue, expenses, and net cash income (table + chart in reports).
+- Industry KPIs from the template where data allows (e.g., average daily revenue for a coffee shop; monthly burn for a startup; top-client share for an agency).
+
+**DoD:** P&L numbers match hand-calculated test fixtures exactly; variance logic flags correctly; budget persists; months with no data are handled with a clear message.
+
+### Feature 4 — Cash Forecast & Runway
+**Purpose:** Show how long cash will last and when it might run short.
+
+**Behavior:**
+- 12-month forward projection of monthly cash in, cash out, and ending cash balance (formulas in §6.4).
+- Show current cash, average monthly net cash flow, **burn rate** (if negative), and **runway** in months.
+- If the business is cash-flow positive, say so instead of showing runway.
+- Identify the first projected month where cash falls below the **minimum cash cushion**, and the month cash would hit $0 (if any).
+- Always print the assumptions used (lookback period, growth rate, included loan payments).
+
+**DoD:** forecast matches fixture expectations; positive-cash-flow case handled; cushion breach detected; assumptions printed.
+
+### Feature 5 — Risk & Controls Check
+**Purpose:** Identify financial, operational, and control risks and suggest safeguards.
+
+Run all checks in §6.6 and produce a list of **flags**, each with: severity (`critical` / `warning` / `info`), category (Financial / Operational / Internal Control), title, what was found (with numbers), why it matters, and a suggested safeguard.
+
+Checks include: low runway, cash cushion breach, margin below target, spending spikes, budget overruns, possible duplicate payments, large payments above the approval threshold, customer concentration, vendor concentration, weak debt coverage (DSCR), and uncategorized spending above a threshold.
+
+The user can mark each flag as **Reviewed – OK**, **Needs action**, or **Dismiss**, with an optional note; decisions are saved to the audit log and reviewed flags don't reappear unless the underlying data changes.
+
+**DoD:** every planted issue in the sample data (§8.3) is detected; no false "critical" flags on the healthy sample beyond planted issues; flag decisions persist.
+
+### Feature 6 — Decision Lab (Capital Allocation & Funding)
+**Purpose:** Compare where to deploy capital and how to fund it.
+
+**6A. Capital allocation — compare 1 to 4 options side by side.** Option types:
+- **Investment/purchase** (equipment, expansion, new location, new product): upfront cost, expected extra monthly cash in (revenue or savings), extra monthly cost, useful life in months, optional salvage value.
+- **New hire:** monthly salary, burden rate (default 20% for payroll taxes/benefits), expected monthly revenue or savings generated (may be 0), start month.
+- **Debt paydown:** choose an existing loan and an extra payment amount → calculate interest saved and months saved using an amortization schedule.
+
+For each option show: upfront cash required, net monthly impact, **payback period**, **NPV**, **IRR** (annualized), cash balance after upfront cost, new runway, and whether cash stays above the cushion.
+Then show a **criteria check** (not a recommendation): ✅/❌ for each of: NPV > 0; payback < useful life (and < 24 months by default); keeps cash above minimum cushion; DSCR stays ≥ 1.25 if debt-funded. Rank options by NPV and clearly label: *"Ranked by your criteria — this is decision support, not advice."*
+
+**6B. Funding comparison** for a chosen amount:
+- **Bank loan / SBA-style term loan:** amount, annual rate, term in months → monthly payment, total interest, total cost, new DSCR, runway after the loan, and an affordability check (DSCR ≥ 1.25 and payment ≤ 30% of average monthly operating cash inflow — both configurable).
+- **Line of credit (interest-only, simplified):** amount drawn, annual rate → monthly interest cost.
+- **Equity:** amount raised, pre-money valuation → post-money valuation and % ownership sold; note: no repayment, but permanent dilution.
+- Side-by-side table + plain-English trade-off summary (e.g., "The loan keeps 100% ownership but adds $1,887/month in payments; DSCR drops to 1.31").
+- Public capital markets (IPOs, bonds) are out of scope for small businesses — mention in the roadmap only.
+
+All decisions can be **saved** to `decisions.json` and included in reports; saving is logged in the audit log.
+
+**DoD:** financial formulas match known textbook examples in tests (loan payment, NPV, IRR); invalid inputs (negative cost, zero term, rate > 100%) are rejected with clear messages; saved decisions reload.
+
+### Feature 7 — What-If Stress Test
+**Purpose:** See how shocks would affect profit, cash, and runway (risk management + planning).
+
+- **Preset scenarios:** Revenue −10%, Revenue −20%, Revenue −30%; Largest customer leaves (requires `counterparty` data; otherwise explain it's unavailable); Rent +10%; Payroll +15%; One-time $X emergency expense; Interest rates +2 points (affects variable/new loans).
+- **Custom scenario:** combine adjustments — revenue %, any category %, one-time cost, new recurring cost.
+- Output: baseline vs scenario for average monthly net cash income, runway, month cash cushion is breached, month cash hits $0, DSCR. Plain-English summary.
+- Saved scenarios go to `scenarios.json` and can be included in reports.
+
+**DoD:** scenario math verified by tests; "largest customer leaves" handled when counterparty data is missing; saved scenarios reload.
+
+### Feature 8 — Stakeholder Reports
+**Purpose:** Communicate results, outlook, and value drivers to different audiences.
+
+Generate a **single self-contained HTML file** (CSS inline; charts made with seaborn, saved as PNG and embedded as base64 so the report is one portable file). Save to `businesses/<slug>/reports/<YYYY-MM-DD>_<audience>.html`. Three audiences:
+- **Owner report:** "3 things to know", P&L summary, budget vs actual, cash forecast & runway, open risk flags, saved decisions/scenarios.
+- **Lender report:** business overview, revenue & operating cash flow trend, existing debt, DSCR, cash cushion, stress test results, ability to service a proposed loan (if one was saved).
+- **Investor/Board report:** "3 things to know", revenue growth (month-over-month and trailing 3-month), gross margin, burn rate & runway, key KPIs from template, top risks, use of funds (if a funding decision was saved), outlook (forecast).
+
+Every report includes: business name, report date, data date range, **"Prepared with CashPilot — figures are cash-basis and based on stated assumptions"**, the assumptions list, and the disclaimer. Sample data reports are labeled **"SIMULATED SAMPLE DATA"** at the top.
+
+Charts (seaborn): monthly revenue vs expenses (bar or line), cash balance forecast with cushion line, expense breakdown by category (bar), budget vs actual (bar). Charts must have titles, axis labels, readable fonts, and dollar formatting.
+
+**DoD:** all three reports generate for all three sample businesses; open correctly in a browser; one sample report per business committed to `sample_reports/` for the professor.
+
+---
+
+## 4. Cross-cutting requirements
+
+- **Audit log** (`audit_log.csv` per business): timestamp, action (import, rule_created, budget_saved, flag_reviewed, decision_saved, scenario_saved, report_generated, settings_changed), details. Viewable from the menu ("Activity history").
+- **Disclaimer** on the welcome screen and in all reports (§2.5).
+- **Assumptions** printed with every forecast, scenario, and decision.
+- **Input helpers:** reusable functions (`ask_float`, `ask_int`, `ask_choice`, `ask_yes_no`, `ask_date`) with validation, re-prompt on bad input, and a way to cancel back to the menu (e.g., type `q`).
+- **Graceful errors:** no tracebacks shown to the user during normal use; catch expected errors and show a friendly message. (Unexpected errors may print a short message plus a hint to check the log.)
+- **Money display:** `$12,345` (whole dollars) in tables; calculations keep full precision. Percentages to one decimal place.
+
+---
+
+## 5. Interface — menu-driven CLI
+
+Entry point: `python main.py`
+
+**Welcome screen:** name, one-line purpose, intended user, disclaimer.
+
+**Business menu:**
+```
+1) Open a business
+2) Create a new business
+3) Load a sample business (Riverbend Coffee / Nimbus Labs / Brightpath Agency)
+0) Exit
+```
+
+**Main menu (after a business is open)** — header shows business name, data date range, current cash, and a one-line status (e.g., "⚠ 2 warnings, 1 critical"):
+```
+ 1) Dashboard — 3 things to know
+ 2) Import transactions
+ 3) Review uncategorized transactions
+ 4) Budget & performance (P&L, budget vs actual)
+ 5) Cash forecast & runway
+ 6) Risk & controls check
+ 7) Decision lab (capital allocation & funding)
+ 8) What-if stress test
+ 9) Generate stakeholder report
+10) Activity history (audit log)
+11) Settings (profile, budget, thresholds)
+12) Switch business
+ 0) Exit
+```
+- Every sub-screen ends with "Press Enter to return to the menu."
+- Use clear section headers and aligned tables (pandas `to_string()` or simple formatted strings). Keep line width ≤ 100 characters.
+- The **Dashboard** shows: 3 things to know, current cash, runway, this month's revenue/net vs last month, budget status, and count of open flags.
+
+---
+
+## 6. Business rules & formulas (implement exactly; all thresholds come from config)
+
+### 6.1 Classification
+- Revenue = sum of `revenue`-type inflows.
+- COGS, operating expenses, payroll, debt service, capex, owner draws, tax = absolute values of outflows in those category types.
+- `transfer` excluded entirely. Refunds (positive amounts in an expense category) reduce that category's total.
+
+### 6.2 P&L (monthly, cash-basis)
+- Gross Profit = Revenue − COGS
+- Gross Margin % = Gross Profit / Revenue × 100 (if Revenue = 0 → "N/A")
+- Operating Expenses = sum of `operating_expense` + `payroll` + `tax`
+- Operating Income = Gross Profit − Operating Expenses
+- Net Cash Income = Operating Income − Debt Service
+- Net Margin % = Net Cash Income / Revenue × 100
+- Capex and owner draws shown as memo lines (affect cash, not operating profit).
+- Net Cash Flow (for cash balance) = all inflows − all outflows (excluding transfers between own accounts).
+
+### 6.3 Budget variance
+- Variance $ = Actual − Budget
+- Variance % = (Actual − Budget) / Budget × 100 (Budget = 0 → "N/A")
+- Expense category **Over budget** if Variance % > `budget_overrun_pct` (default 10%).
+- Revenue **Under target** if actual revenue < budget by more than `revenue_shortfall_pct` (default 10%).
+
+### 6.4 Forecast & runway
+- Lookback = last `forecast_lookback_months` complete months (default 3).
+- Baseline monthly revenue = average revenue over lookback × (1 + `monthly_growth_rate`)^m (growth default 0%, editable in settings).
+- Baseline monthly expenses per category = lookback average (excluding capex and one-time items flagged as such).
+- Debt payments come from the profile's loans and stop when each loan's remaining months end.
+- Ending cash(m) = Ending cash(m−1) + projected inflows − projected outflows.
+- Average monthly net cash flow = average Net Cash Flow over lookback.
+- Burn rate = −(average monthly net cash flow) if negative; else 0.
+- Runway (months) = current cash / burn rate (if burn rate > 0); else "Cash-flow positive — no runway limit at current pace."
+- Cash cushion ($) = `min_cash_cushion_months` × average monthly operating outflows.
+- Need at least 1 full month of data to forecast; with fewer than 3 months, show a "limited data" warning.
+
+### 6.5 Financial ratios
+- **DSCR** (Debt Service Coverage Ratio) = (average monthly Operating Income) / (average monthly debt service). If no debt → "No debt". Flag below `min_dscr` (default 1.25), critical below 1.0.
+- **Loan payment** (amortizing): P = L × r / (1 − (1 + r)^−n), where r = annual rate / 12, n = months. If r = 0, P = L / n.
+- **NPV** = −Upfront cost + Σ (net monthly cash flow_t / (1 + r_m)^t) for t = 1..life, plus salvage/(1+r_m)^life, where r_m = (1 + annual discount rate)^(1/12) − 1.
+- **IRR**: monthly rate that makes NPV = 0, found with bisection (standard library only), annualized as (1 + IRR_m)^12 − 1. If no sign change → "N/A".
+- **Payback period** = months until cumulative net cash flow ≥ upfront cost; if never within useful life → "Not paid back within useful life".
+- **Equity:** post-money = pre-money + amount raised; ownership sold % = amount raised / post-money × 100.
+
+### 6.6 Risk & control checks (defaults in `config.json`)
+| Check | Rule | Severity |
+|---|---|---|
+| Low runway | runway < 3 months critical; < 6 months warning | critical / warning |
+| Cash cushion breach | projected cash < cushion within forecast horizon | warning (critical if within 2 months) |
+| Gross margin below target | latest month GM% < target | warning |
+| Net margin below target | latest month NM% < target | info (warning if negative) |
+| Spending spike | category month actual > 125% of its trailing 3-month average AND increase > $250 | warning |
+| Budget overrun | category over budget per §6.3 | warning |
+| Possible duplicate payment | same normalized description + same amount, outflow, within 3 days | warning (Internal Control) |
+| Large payment | single outflow ≥ approval threshold (default $5,000), excluding payroll and known loan payments | info (Internal Control: "confirm this was approved") |
+| Customer concentration | top counterparty > 25% of revenue over lookback (needs `counterparty`) | warning (critical > 40%) |
+| Vendor concentration | top vendor > 40% of COGS over lookback (needs `counterparty`) | info |
+| Weak debt coverage | DSCR < 1.25 (critical < 1.0) | warning / critical |
+| Uncategorized spending | uncategorized outflows > 5% of total outflows | info |
+
+Each flag includes a suggested safeguard, e.g., duplicate payment → "Contact the vendor for a refund; require invoice numbers on all payments"; customer concentration → "Diversify clients; consider a longer contract with the top client."
+
+### 6.7 Criteria check (Decision Lab)
+Defaults: NPV > 0; payback ≤ min(useful life, 24 months); post-decision cash ≥ cushion; DSCR ≥ 1.25 (if debt involved); loan payment ≤ 30% of average monthly operating inflow.
+
+### 6.8 Stress test
+Apply adjustments to the baseline forecast (§6.4), then recompute runway, cushion breach month, zero-cash month, DSCR, and average net cash income.
+
+### 6.9 Rounding
+Calculate at full precision; round only for display. Tests compare with `assertAlmostEqual(…, places=2)`.
+
+### 6.10 "3 things to know" ranking
+Collect all open flags plus key positives (e.g., "Revenue up 12% vs last month"). Rank: critical → warning → info, then by dollar impact (largest first). Show the top 3. If there are no warnings, show the top positive highlights and "No urgent issues."
+
+---
+
+## 7. Project & data structure
+
+```
+cashpilot/
+├── main.py                     # entry point: menus only (no business logic)
+├── config.json                 # global default thresholds (see §6)
+├── requirements.txt            # pandas, seaborn (pinned versions)
+├── README.md
+├── TESTING.md
+├── DEVLOG.md
+├── CLAUDE.md                   # this file
+├── .gitignore                  # .venv/, __pycache__/, .DS_Store, businesses/* except samples if needed
+├── cashpilot/                  # business-logic package (no input()/print() menus here)
+│   ├── __init__.py
+│   ├── ui_helpers.py           # input validation helpers + table/money formatting
+│   ├── profile.py              # business profiles, templates, settings
+│   ├── storage.py              # load/save JSON/CSV, business folders, audit log
+│   ├── importer.py             # CSV import + validation + import report
+│   ├── categorizer.py          # rules engine, uncategorized review
+│   ├── statements.py           # P&L, budget vs actual, KPIs
+│   ├── forecast.py             # forecast, burn, runway, cushion
+│   ├── risk.py                 # risk & control checks → flags
+│   ├── finance_math.py         # loan payment, NPV, IRR, payback, amortization
+│   ├── decisions.py            # decision lab (capital allocation + funding)
+│   ├── scenarios.py            # stress tests
+│   ├── insights.py             # "3 things to know" ranking
+│   ├── charts.py               # seaborn charts
+│   └── reports.py              # HTML report generation
+├── templates/                  # industry templates (JSON)
+│   ├── coffee_shop.json
+│   ├── saas_startup.json
+│   ├── service_agency.json
+│   └── general_small_business.json
+├── sample_data/                # simulated input files (committed)
+│   ├── riverbend_coffee_transactions.csv
+│   ├── nimbus_labs_transactions.csv
+│   ├── brightpath_agency_transactions.csv
+│   ├── malformed_transactions.csv
+│   ├── sample_profiles/        # ready-made profile.json for each sample business
+│   └── PLANTED_ISSUES.md       # documents every planted issue and expected flag
+├── sample_reports/             # one generated report per sample business (committed)
+├── businesses/                 # user data, one folder per business (created at runtime)
+│   └── <business_slug>/
+│       ├── profile.json
+│       ├── transactions.csv    # cleaned + categorized
+│       ├── rules.json          # custom rules
+│       ├── budget.json
+│       ├── decisions.json
+│       ├── scenarios.json
+│       ├── flag_reviews.json
+│       ├── audit_log.csv
+│       └── reports/
+├── scripts/
+│   └── generate_sample_data.py # reproducible sample generator (fixed random seed)
+└── tests/
+    ├── fixtures/               # tiny hand-calculated CSVs with known answers
+    ├── test_importer.py
+    ├── test_categorizer.py
+    ├── test_statements.py
+    ├── test_forecast.py
+    ├── test_finance_math.py
+    ├── test_risk.py
+    ├── test_decisions.py
+    ├── test_scenarios.py
+    └── test_reports.py
+```
+**Architecture rule:** `main.py` handles menus and display only. All calculations live in `cashpilot/` modules as plain functions that take data in and return results — so they can be unit-tested and the interface could later be replaced by a web app.
+
+---
+
+## 8. Sample data (simulated — required by rubric)
+
+### 8.1 Generator
+`scripts/generate_sample_data.py` creates all sample CSVs with a **fixed random seed** (reproducible). Running it again must produce identical files. Include `counterparty` for all three businesses.
+
+### 8.2 The three sample businesses (all fictional, labeled SIMULATED)
+1. **Riverbend Coffee Co.** (coffee_shop template) — 18 months; healthy but seasonal (stronger in fall/winter); daily card-sales deposits with weekday patterns; ingredient suppliers (e.g., "SYSCO", "BLUE BOTTLE ROASTERS WHOLESALE"), biweekly payroll ("GUSTO PAYROLL"), monthly rent, utilities, POS subscription, an equipment loan payment; one espresso-machine repair.
+2. **Nimbus Labs** (saas_startup template) — 12 months; early-stage SaaS with growing subscription revenue (via "STRIPE PAYOUT") but high payroll and cloud costs ("AWS"); **burning cash with ~5 months of runway**; a seed investment deposit early on. Good for funding comparison and low-runway flags.
+3. **Brightpath Agency** (service_agency template) — 12 months; profitable marketing agency where **one client provides ~45% of revenue** (customer concentration), contractors, software subscriptions, office lease.
+
+### 8.3 Planted issues (document each in `PLANTED_ISSUES.md` with the expected flag)
+- Riverbend: one **duplicate supplier payment** within 2 days; one **spending spike** in a category; one **low-margin month**; a few **uncategorizable descriptions**; one **large payment** above $5,000.
+- Nimbus: **runway under 6 months**; budget overrun in cloud hosting.
+- Brightpath: **customer concentration > 40%**.
+- `malformed_transactions.csv`: missing amount, non-numeric amount ("abc"), invalid date ("2026-13-45"), blank description, zero amount, an exact duplicate row, and a few valid rows.
+
+---
+
+## 9. Configuration (`config.json` defaults; per-business overrides in profile)
+```
+forecast_lookback_months: 3
+forecast_horizon_months: 12
+monthly_growth_rate: 0.0
+min_cash_cushion_months: 2
+budget_overrun_pct: 10
+revenue_shortfall_pct: 10
+spike_pct: 25
+spike_min_dollars: 250
+duplicate_window_days: 3
+large_payment_threshold: 5000
+customer_concentration_warning_pct: 25
+customer_concentration_critical_pct: 40
+vendor_concentration_pct: 40
+min_dscr: 1.25
+max_loan_payment_pct_of_inflow: 30
+max_payback_months: 24
+default_discount_rate: 10
+payroll_burden_pct: 20
+uncategorized_outflow_pct: 5
+runway_critical_months: 3
+runway_warning_months: 6
+```
+
+---
+
+## 10. Technical requirements (from the official rubric — mandatory)
+- **Python 3.10+.** Only the **standard library, pandas, and seaborn** (matplotlib is installed with seaborn and may be used for chart formatting). **Do not add any other package** (no Flask, requests, plotly, openpyxl, numpy-financial, rich, click, pytest, etc.). If you believe another package is truly necessary, stop and ask me — I'd need professor approval first.
+- Useful standard library modules: `csv`, `json`, `pathlib`, `datetime`, `statistics`, `math`, `random`, `re`, `base64`, `html`, `unittest`, `dataclasses`, `shutil`, `textwrap`.
+- No internet access, no API keys, no external services.
+- Must run on Mac and Windows (use `pathlib`, no OS-specific commands).
+- Data persists between runs (JSON/CSV files in `businesses/`).
+- Tests use the standard library `unittest`: run with `python -m unittest discover tests`.
+
+---
+
+## 11. Testing & documentation requirements
+
+### 11.1 Automated tests
+- Every module in `cashpilot/` has tests. Use small hand-calculated fixtures in `tests/fixtures/` so expected answers are known exactly.
+- Include known-answer tests for finance math (e.g., $10,000 loan at 6% for 12 months → $860.66/month; NPV and IRR examples with documented expected values).
+- Tests must verify that every planted issue in §8.3 produces the expected flag.
+- All tests must pass before a feature is "done".
+
+### 11.2 Rubric test scenarios (document in `TESTING.md`)
+For each: **what was tested / steps / expected result / actual result / pass-fail / evidence (screenshot filename or test output)**.
+1. **Normal use:** Riverbend Coffee — create from sample, import, categorize, view P&L and budget vs actual, generate owner report. Expected values come from the generator's documented totals.
+2. **Different meaningful scenario:** Nimbus Labs — low runway flagged; Decision Lab compares a $250,000 loan vs a $250,000 equity raise at a $2M pre-money valuation; investor report generated. Also Brightpath: customer concentration flagged and "largest customer leaves" stress test.
+3. **Problem cases:** import `malformed_transactions.csv` (each bad row reported, valid rows imported, no crash); file not found; invalid menu choice; negative/blank numbers in Decision Lab; zero-revenue month (margins show N/A, no divide-by-zero crash); stress test "largest customer leaves" with no counterparty data.
+I will add screenshots myself; tell me which screens to capture.
+
+### 11.3 DEVLOG.md (becomes my required AI Use Memo)
+Each entry: date; step name; what I asked the coding agent to do; what was built; what I checked, tested, or changed myself; problems/bugs encountered and how they were fixed; decisions made and why.
+
+### 11.4 README.md (required for public accessibility)
+Must include: project name and one-paragraph description; intended user and problem; feature list; screenshots (I'll add); requirements (Python 3.10+, pandas, seaborn); **step-by-step setup and run instructions for Mac and Windows** (clone/download, create venv, activate, `pip install -r requirements.txt`, `python main.py`); a **"Try it in 2 minutes"** walkthrough using a sample business; CSV format for importing your own data; how to run tests; project structure; assumptions & limitations (cash-basis, simulated sample data, not advice); future roadmap (§12); disclaimer.
+
+---
+
+## 12. Future roadmap (NOT in this version — list in README and presentation only)
+Full accrual accounting and balance sheet; accounts receivable/payable aging and working-capital management; QuickBooks/Xero/bank-format imports; seasonality-aware forecasting; M&A target valuation; pricing elasticity & break-even analysis; estimated tax set-aside (labeled estimate); industry KPI benchmarking; multi-user access with roles and approvals; web interface; capital-markets financing for larger companies; investor cap-table modeling.
+(Break-even analysis, tax set-aside, and extra KPIs may be added as **stretch goals** only after all 8 features, tests, and docs are complete — ask me first.)
+
+---
+
+## 13. Build order (one step at a time; wait for my confirmation after each)
+
+**Priority if time runs short:** Steps 1–6 and 10–12 are essential. Steps 7–9 can be simplified but should not be skipped.
+
+| Step | Work | Key files |
+|---|---|---|
+| 1 | Setup: venv, `requirements.txt`, `.gitignore`, folders, `config.json`, git init, `DEVLOG.md`, skeleton `main.py` with welcome screen + menus that say "coming soon" only for not-yet-built items (clearly labeled) | main.py, config.json, requirements.txt, .gitignore, DEVLOG.md |
+| 2 | Templates + sample data generator + PLANTED_ISSUES.md | templates/*.json, scripts/generate_sample_data.py |
+| 3 | Feature 1: profiles, storage, audit log, ui_helpers | profile.py, storage.py, ui_helpers.py |
+| 4 | Feature 2a: importer + validation + import report (+ tests) | importer.py, tests/test_importer.py |
+| 5 | Feature 2b: categorizer + uncategorized review (+ tests) | categorizer.py, tests/test_categorizer.py |
+| 6 | Feature 3: P&L, budget, budget vs actual, KPIs (+ tests) | statements.py, tests |
+| 7 | Feature 4: forecast & runway (+ tests) | forecast.py, tests |
+| 8 | Feature 5: risk & controls + flag reviews + insights/dashboard (+ tests) | risk.py, insights.py, tests |
+| 9 | Feature 6: finance math + decision lab (+ tests) | finance_math.py, decisions.py, tests |
+| 10 | Feature 7: stress test (+ tests) | scenarios.py, tests |
+| 11 | Feature 8: charts + HTML reports (+ tests); generate sample_reports/ | charts.py, reports.py |
+| 12 | Polish & QA: full test run, TESTING.md, README, menu polish, fresh-clone check, public GitHub repo | README.md, TESTING.md |
+| 13 | Help me draft submission materials (§14.3) from DEVLOG.md and TESTING.md | — |
+
+Note: in Step 1, menu items for unbuilt features must clearly say "Not built yet" — no fake buttons or fake output.
+
+---
+
+## 14. Official capstone rubric (INFO SYS 201) — the app MUST satisfy all of this
+
+### 14.1 Assignment
+Work with a coding agent to develop a Python tool that addresses a business or organizational problem and helps a person or group complete a meaningful task. More substantial than any individual lab. Interface may be graphical, command-line, or other — chosen to suit the user. (We chose a menu-driven CLI.)
+
+### 14.2 Minimum requirements (6 points) — how CashPilot meets each
+| # | Rubric requirement | CashPilot implementation |
+|---|---|---|
+| 1 | **Serve a clear purpose** — identify the intended user and problem | Small business owners without a CFO; stated on welcome screen, README, and memo (§2) |
+| 2 | **At least 3 meaningful user actions that work together** to complete a task | Setup → import & categorize → budget/P&L → forecast → risk check → decision lab → stress test → report; all share the same business data |
+| 3 | **Use data** — load existing data or accept new data | Imports bank CSVs; accepts profile, budget, decision, and scenario inputs; ships 3 simulated sample datasets |
+| 4 | **Produce something lasting** after the program closes | Profiles, categorized transactions, rules, budgets, decisions, scenarios, audit log (JSON/CSV), and HTML reports |
+| 5 | **Apply at least two rules or decisions** (calculations, validation, flags, logic) | Categorization rules, budget variance flags, runway/cushion rules, risk & control checks, DSCR/NPV/IRR/payback criteria checks, input validation |
+| 6 | **Handle a foreseeable problem** | Malformed rows, missing columns/files, duplicate imports, invalid inputs, zero revenue, missing counterparty data |
+| 7 | **Be tested** — normal use, a different meaningful scenario, at least one problem case; compare actual vs expected | unittest suite + TESTING.md (§11) |
+
+### 14.3 Other graded items
+- **Public accessibility (1 point):** Public GitHub repo (downloadable project) with all app files, sample data, and clear run instructions in README. Verify by cloning into a fresh folder and following the README exactly.
+- **Project quality & ambition (2.5 points):** significance of the problem, **how well features work together**, how thoughtfully the tool serves its user, care in development and testing. Meeting minimums does not guarantee full credit. Test, find problems, improve.
+- **Technical:** stdlib + pandas + seaborn only (§10). I must understand and be able to explain the code and decisions.
+- **Data:** simulated data allowed; must provide sample data so the professor can test.
+- **Reading:** "When Using AI Leads to Brain Fry" — tool should help the user accomplish something meaningful rather than add more steps or information to manage (§2.4).
+
+### 14.4 What I submit (help me prepare at Step 13)
+1. Public project link (downloadable project).
+2. **Strategic Impact Memo (500–800 words):** problem and user; information used and produced; main actions and rules; how it was tested and what I learned; how it helps the user and whether it creates new work/decisions; what could go wrong and what must change before an organization relied on it; why the problem is worth addressing; what's beyond minimum requirements and why; one situation/limitation that needed careful thought and how I handled it; one tradeoff about what to include/change/leave out. **Must connect to the Brain Fry article.**
+3. **Evidence of testing:** normal, different, and problem scenarios — what/expected/actual, with screenshots or test output.
+4. **AI Use Memo:** how I used the coding agent, examples of requests, what I checked or changed myself, problems encountered (from DEVLOG.md).
+5. Contribution note (only if I end up with a partner).
+Submit as PDF or Word.
+
+### 14.5 Presentation (1.5 points, separate)
+5–8 minute live demo: problem, intended user, motivation, the tool, evidence it works, reflection on developing with a coding agent. Demo runs entirely on sample data (no internet needed).
+
+### 14.6 Final rubric checklist (all must be ✅ before submission)
+- [ ] Clear purpose & user shown in app and README
+- [ ] ≥3 connected user actions
+- [ ] Uses data (sample CSVs + user input)
+- [ ] Lasting output (saved files + HTML reports)
+- [ ] ≥2 rules/decisions
+- [ ] Foreseeable problems handled without crashing
+- [ ] Tests for normal, different, and problem scenarios; TESTING.md complete
+- [ ] Only stdlib + pandas + seaborn
+- [ ] Public GitHub repo; README run instructions verified on a fresh clone
+- [ ] Sample data and sample reports included
+- [ ] Disclaimer and assumptions shown
+- [ ] DEVLOG.md complete
+
+---
+
+## 15. Current status
+- **Step 1 — Setup:** built 2026-12-01, waiting for my test confirmation. **Next: Step 2a — Industry templates.**
+- Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
+- Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
+- Git: I run all git commands myself; the agent only suggests the exact commit command.
+- Step 2 is split into **2a** (templates) and **2b** (sample data generator, PLANTED_ISSUES.md, sample profiles and budgets).
+- File-count rule (§1.2 #2): DEVLOG.md and §15 updates, and files produced by running a script, don't count toward the ~4–5 files per step.
+
+### 15.1 Agreed changes to the spec (2026-12-01) — these override earlier sections
+1. **New category type `financing`** for investor money and loan proceeds coming in. It counts toward the cash balance but is excluded from the P&L, revenue, customer concentration, forecast averages, and the burn/runway average.
+2. **Current cash** = the profile's opening cash balance + the net of all non-`transfer` transactions dated after the profile's as-of date. This works whether the balance is entered before the history starts or as "today's balance" after importing history. Sample profiles use the day before the first transaction.
+3. **Forecast debt payments:** the `debt_service` category is left out of the lookback averages; debt payments come from the profile's loans. If no loans are entered but debt payments exist in the history, the historical average is used instead and the assumptions say so. `capital_expenditure` and `financing` are also excluded from averages. Manual "one-time item" tagging is not in this version (roadmap).
+4. **"Latest month"** for the checks = the latest *complete* month in the data (exact rule defined and tested in Step 6). Sample data ends 2026-11-30: Riverbend covers Jun 2025–Nov 2026 (18 months); Nimbus and Brightpath cover Dec 2025–Nov 2026 (12 months). Month-based planted issues (margin dip, spending spike, budget overrun) go in Nov 2026; the duplicate payment, large payment, and uncategorizable items go in Sep–Nov 2026. Each sample business ships with a `budget.json` as well as a `profile.json`.
+5. **Loans** get an optional `is_variable` field (default false). The "Interest rates +2 points" scenario re-prices variable loans and any saved proposed loan; if there are none, it says the scenario has no effect.
+6. **Tests** cover every `cashpilot/` module, including profile, storage, ui_helpers, insights, and charts (added in the step that builds each module).
+7. **Terminal output uses plain-text markers** (`[OK]`, `[X]`, `[CRITICAL]`, `[WARNING]`, `[INFO]`) for Windows compatibility; ✅/❌/⚠ appear only in HTML reports.
+8. **Cash cushion "operating outflows"** = COGS + operating_expense + payroll + tax (not debt service, capex, owner draws, or financing).
+9. **Pinned packages:** pandas 2.3.3 (pandas 3.x requires Python 3.11+, which would break the "Python 3.10+" requirement) and seaborn 0.13.2.

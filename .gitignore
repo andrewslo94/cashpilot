@@ -1,0 +1,14 @@
+# Virtual environment (each person creates their own with: python3 -m venv .venv)
+.venv/
+
+# Python cache files (created automatically when Python runs)
+__pycache__/
+*.pyc
+
+# macOS and Windows system files
+.DS_Store
+Thumbs.db
+
+# User business data is created at runtime and stays on the user's computer.
+# Sample businesses are rebuilt from sample_data/ whenever they are loaded.
+businesses/
