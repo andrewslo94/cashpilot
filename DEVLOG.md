@@ -201,3 +201,52 @@ target, try invalid values). The invalid values were rejected with clear reasons
 - Resetting a sample business deletes only that sample's folder, and never a real business that
   happens to have the same name. It's also refused for any folder outside `businesses/`.
 - Renaming a business keeps its folder name, so nothing that points to the folder breaks.
+
+---
+
+## 2026-12-01 - Step 3b: Input helpers and working menus
+
+**What I asked the coding agent to do:** Finish Step 3: the reusable input helpers, and connect
+the menus so I can create, open, and switch businesses, load the samples, edit settings, and see
+the activity history.
+
+**What was built:**
+- `cashpilot/ui_helpers.py` contains:
+  - question helpers (`ask_text`, `ask_float`, `ask_int`, `ask_choice`, `ask_yes_no`,
+    `ask_date`, `ask_menu_key`) that check the answer and ask again until it's valid. They accept
+    "$1,250" and "12%", show suggested values in [brackets], and let the user type `q` to cancel.
+  - formatting (`$12,346`, `12.3%`) and screen layout helpers.
+- `main.py` now has working screens for:
+  - Open a business, Create a new business (a guided form with a summary to check before
+    saving), and Load a sample (or reopen or reset it)
+  - Activity history (newest first)
+  - Settings: business profile values, all 21 alert thresholds (with "go back to the standard
+    value"), and loans (add or remove)
+  - Switch business
+  Features from later steps are still clearly labeled "(not built yet)".
+- Safety net: every screen runs through `run_safely()`. Cancelling, invalid values, and damaged
+  files show friendly messages. Unexpected errors show a short apology, and the technical
+  details go to `businesses/error_log.txt`. No error dumps are shown to the user.
+- `cashpilot/profile.py` got small additions: a name check, so the create screen rejects a
+  duplicate name right away, and a check that saved settings don't conflict with each other.
+- `tests/test_ui_helpers.py` (17 tests) and 2 new profile tests: 91 tests in total.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:** The agent ran five scripted sessions in a scratch copy of the app:
+loading a sample and editing settings, creating a business with bad inputs, resetting a sample,
+a damaged profile file with input ending mid-question, and a forced unexpected error. There were
+no crashes or error dumps. It fixed three small things it noticed:
+- "1 entries" now says "1 entry".
+- The activity history showed raw numbers like "60.0" and "15000.0". It now shows "60" and
+  "$15,000.00".
+- A long "name already exists" message ran past the screen width. It now wraps.
+
+**Decisions made and why:**
+- Typing `q` cancels at any question. One consistent way out keeps the mental load low, which
+  is the Brain Fry principle.
+- Creating a business ends with a summary and "Create this business?", so nothing is saved
+  until the owner checks it.
+- Settings shows all thresholds with a `*` marking the owner's own values, so it's clear what
+  was changed from the standard values.
+- Resetting a sample business needs two confirmations, because it erases changes.

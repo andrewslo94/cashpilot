@@ -173,6 +173,15 @@ class TestCreateAndLoad(ProfileTestCase):
         with self.assertRaises(prof.ProfileError):
             prof.load_profile(self.businesses_dir / "nobody")
 
+    def test_name_problem(self):
+        self.assertIsNone(prof.name_problem("Test Cafe", self.businesses_dir))
+        self.assertIsNotNone(prof.name_problem("  ", self.businesses_dir))
+        self.assertIsNotNone(prof.name_problem("!!!", self.businesses_dir))
+        prof.create_business(self.make_profile(), self.businesses_dir)
+        self.assertIsNotNone(prof.name_problem("test cafe", self.businesses_dir))
+        # A business may keep its own name when renaming.
+        self.assertIsNone(prof.name_problem("Test Cafe", self.businesses_dir, own_slug="test_cafe"))
+
 
 class TestSampleBusinesses(ProfileTestCase):
 
@@ -234,6 +243,17 @@ class TestUpdates(ProfileTestCase):
             prof.update_profile(self.folder, self.profile, {"target_gross_margin_pct": 101})
         self.assertEqual(prof.load_profile(self.folder), self.profile)
         self.assertEqual(len(storage.read_audit_log(self.folder)), 1)
+
+    def test_settings_that_conflict_with_config_save_nothing(self):
+        config = storage.load_config()
+        with self.assertRaises(prof.ProfileError):
+            # Warning at 2 months would be below the default critical level of 3.
+            prof.update_profile(self.folder, self.profile, {"runway_warning_months": 2},
+                                config=config)
+        self.assertEqual(prof.load_profile(self.folder), self.profile)
+        updated = prof.update_profile(self.folder, self.profile, {"runway_warning_months": 9},
+                                      config=config)
+        self.assertEqual(updated["settings"]["runway_warning_months"], 9)
 
     def test_none_restores_the_default_setting(self):
         updated = prof.update_profile(self.folder, self.profile, {"min_dscr": 1.5})

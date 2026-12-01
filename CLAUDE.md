@@ -564,7 +564,8 @@ Submit as PDF or Word.
 - **Step 2a — Industry templates:** done 2026-12-01.
 - **Step 2b — Sample data generator:** done 2026-12-01.
 - Step 3 is split (file limit): **3a** = logic layer (`__init__.py`, `storage.py`, `profile.py` + tests); **3b** = interface layer (`ui_helpers.py` + tests, main.py menus for create/open/load sample/switch/settings/activity history).
-- **Step 3a — Storage & profiles:** built 2026-12-01, waiting for my test confirmation. **Next: Step 3b — ui_helpers + menus.**
+- **Step 3a — Storage & profiles:** done 2026-12-01.
+- **Step 3b — ui_helpers + menus:** built 2026-12-01, waiting for my test confirmation. **Next: Step 4 — Importer + validation + import report (+ tests).** Step 4 must also make "Load a sample business" import the sample's CSV and replace the "importing is built in Step 4" notes in main.py.
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -589,3 +590,4 @@ Submit as PDF or Word.
 15. **Import duplicates:** an exact repeat (same date, description, amount) is skipped whether it was imported before or appears twice in the same file. The sample CSVs contain no exact repeats; the planted duplicate payment is on different dates, so the importer keeps it and the risk check flags it.
 16. **Sample data answer key:** `sample_data/expected_totals.json`, written by the generator, holds monthly totals (signed: in +, out −) by category type, category, and revenue customer, plus net cash flow and ending cash. `tests/test_sample_data.py` checks every planted issue against it and checks that the committed sample files match a fresh run of the generator.
 17. **Profiles & storage (Step 3a):** the audit log also records `business_created`. Opening cash must be $0 or more. Renaming a business keeps its folder (slug). Settings overrides use the same key names as `config.json`, and `None` restores the default. Loading a sample that's already loaded requires an explicit reset, which deletes and recreates only that sample's folder (never a non-sample business). JSON files are saved via a temporary file, so a crash can't leave a half-written file.
+18. **Menus & errors (Step 3b):** typing `q`, `quit`, or `cancel` at any question raises `ui_helpers.Cancelled` → "Cancelled. Nothing was changed." Every screen runs through `main.run_safely()`: `ProfileError` and `StorageError` show friendly messages, and any unexpected error shows a short apology and appends the traceback to `businesses/error_log.txt` (git-ignored). The main-menu header shows opening cash until transactions exist. Settings → Budget is labeled "not built yet" (Step 6).

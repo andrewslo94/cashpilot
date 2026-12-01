@@ -85,6 +85,13 @@ def is_whole_number(value):
     return is_number(value) and value == int(value)
 
 
+def plain(value):
+    """Write a value simply for the audit log: 60.0 -> "60", 7.5 -> "7.5"."""
+    if is_number(value) and value == int(value):
+        return str(int(value))
+    return str(value)
+
+
 def is_valid_date(text):
     """True if text is a real calendar date written YYYY-MM-DD."""
     if not isinstance(text, str):
@@ -320,6 +327,21 @@ def load_profile(folder):
 # Creating businesses and loading samples
 # ---------------------------------------------------------------------------
 
+def name_problem(name, businesses_dir=storage.BUSINESSES_DIR, own_slug=None):
+    """
+    Return a message if this name can't be used, or None if it's fine.
+    `own_slug` lets a business keep its own name when it's renamed.
+    """
+    if not isinstance(name, str) or not name.strip():
+        return "Business name can't be blank."
+    slug = storage.slugify(name)
+    if not slug:
+        return "Business name needs at least one letter or number."
+    if slug != own_slug and storage.business_folder(slug, businesses_dir).exists():
+        return f"A business with a name like '{name.strip()}' already exists. Choose another name."
+    return None
+
+
 def create_business(profile, businesses_dir=storage.BUSINESSES_DIR):
     """
     Create a new business folder with its profile and record it in the
@@ -339,12 +361,13 @@ def create_business(profile, businesses_dir=storage.BUSINESSES_DIR):
 
 
 def list_sample_businesses(sample_profiles_dir=storage.SAMPLE_PROFILES_DIR):
-    """Return the sample businesses as dictionaries with "slug" and "business_name"."""
+    """Return the sample businesses as dictionaries with "slug", "business_name", "template_id"."""
     samples = []
     for slug in SAMPLE_SLUGS:
         profile = storage.read_json(Path(sample_profiles_dir) / slug / storage.PROFILE_FILE)
         if isinstance(profile, dict):
-            samples.append({"slug": slug, "business_name": profile["business_name"]})
+            samples.append({"slug": slug, "business_name": profile["business_name"],
+                            "template_id": profile["template_id"]})
     return samples
 
 
@@ -393,13 +416,15 @@ def load_sample_business(slug, businesses_dir=storage.BUSINESSES_DIR,
 # Changing a profile later (Settings)
 # ---------------------------------------------------------------------------
 
-def update_profile(folder, profile, changes):
+def update_profile(folder, profile, changes, config=None):
     """
     Apply changes, check them, save, and record them in the audit log.
 
     `changes` maps names to new values. A name can be one of EDITABLE_FIELDS,
     or a setting from SETTING_RULES (saved as this business's override; the
     value None removes the override so the config.json default is used again).
+    If `config` is given, the combined settings are checked too (for example,
+    the runway warning level can't drop below the critical level).
     Returns the updated profile. If any value is invalid, nothing is saved.
     Renaming a business doesn't rename its folder.
     """
@@ -423,10 +448,13 @@ def update_profile(folder, profile, changes):
         else:
             raise ProfileError(f"'{key}' can't be changed in Settings.")
         if old_value != value:
-            descriptions.append(f"{label}: {old_value} -> {value}")
+            descriptions.append(f"{label}: {plain(old_value)} -> {plain(value)}")
 
     if not descriptions:
         return updated
+    check_profile(updated)
+    if config is not None:
+        effective_settings(updated, config)
     save_profile(folder, updated)
     storage.append_audit(folder, "settings_changed", "; ".join(descriptions))
     return updated
@@ -438,8 +466,8 @@ def add_loan(folder, profile, loan):
     updated["loans"].append(loan)
     save_profile(folder, updated)
     storage.append_audit(folder, "settings_changed",
-                         f"Added loan '{loan['name']}' (balance {loan['balance']}, "
-                         f"{loan['annual_rate_pct']}% interest)")
+                         f"Added loan '{loan['name']}' (balance ${loan['balance']:,.2f}, "
+                         f"{plain(loan['annual_rate_pct'])}% interest)")
     return updated
 
 
