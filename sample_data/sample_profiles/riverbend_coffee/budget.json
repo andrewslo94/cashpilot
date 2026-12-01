@@ -1,0 +1,22 @@
+{
+  "monthly_budget": {
+    "Card Sales": 48000,
+    "Cash Deposits": 4000,
+    "Delivery App Sales": 2500,
+    "Ingredients & Supplies": 11500,
+    "Coffee Beans": 4900,
+    "Packaging & Disposables": 1500,
+    "Payroll": 20500,
+    "Rent": 4800,
+    "Utilities": 1000,
+    "POS & Software": 255,
+    "Repairs & Maintenance": 250,
+    "Marketing": 300,
+    "Insurance": 410,
+    "Licenses & Permits": 100,
+    "Bank & Card Fees": 25,
+    "Taxes": 1000,
+    "Loan Payments": 1205,
+    "Owner Draws": 4000
+  }
+}

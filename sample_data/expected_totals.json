@@ -1,0 +1,1470 @@
+{
+  "notes": "SIMULATED SAMPLE DATA. Amounts are signed sums: money in is positive, money out is negative. Each row is counted in the category the generator intended, which is what CashPilot should produce after import. The planted uncategorizable rows count as 'uncategorized'.",
+  "riverbend_coffee": {
+    "business_name": "Riverbend Coffee Co.",
+    "template_id": "coffee_shop",
+    "rows": 1315,
+    "first_date": "2025-06-01",
+    "last_date": "2026-11-30",
+    "total_in": 947387.73,
+    "total_out": -902549.61,
+    "opening_cash": 110000.0,
+    "ending_cash": 154838.12,
+    "months": {
+      "2025-06": {
+        "by_type": {
+          "revenue": 47479.47,
+          "operating_expense": -6659.33,
+          "cogs": -13843.76,
+          "debt_service": -1202.28,
+          "payroll": -18563.38,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 40185.32,
+          "Rent": -4800.0,
+          "Cash Deposits": 4472.88,
+          "Ingredients & Supplies": -8625.12,
+          "POS & Software": -255.0,
+          "Delivery App Sales": 2236.52,
+          "Coffee Beans": -4007.48,
+          "Loan Payments": -1202.28,
+          "Payroll": -18563.38,
+          "Packaging & Disposables": -1211.16,
+          "Utilities": -891.19,
+          "Catering & Events": 584.75,
+          "Insurance": -410.0,
+          "Marketing": -278.14,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 44658.2,
+          "DoorDash": 2236.52,
+          "Oakridge Library Friends": 584.75
+        },
+        "net_cash_flow": 3210.72,
+        "net_cash_flow_excl_financing": 3210.72,
+        "ending_cash": 113210.72
+      },
+      "2025-07": {
+        "by_type": {
+          "revenue": 46258.69,
+          "cogs": -14719.73,
+          "operating_expense": -6616.27,
+          "payroll": -17732.39,
+          "debt_service": -1202.28,
+          "tax": -2783.3,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 39708.74,
+          "Ingredients & Supplies": -8886.44,
+          "Rent": -4800.0,
+          "Delivery App Sales": 2612.72,
+          "Coffee Beans": -4724.35,
+          "POS & Software": -255.0,
+          "Payroll": -17732.39,
+          "Loan Payments": -1202.28,
+          "Cash Deposits": 3327.77,
+          "Catering & Events": 609.46,
+          "Packaging & Disposables": -1108.94,
+          "Utilities": -885.45,
+          "Insurance": -410.0,
+          "Marketing": -240.82,
+          "Taxes": -2783.3,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 43036.51,
+          "DoorDash": 2612.72,
+          "Riverside Yoga Studio": 609.46
+        },
+        "net_cash_flow": -795.28,
+        "net_cash_flow_excl_financing": -795.28,
+        "ending_cash": 112415.44
+      },
+      "2025-08": {
+        "by_type": {
+          "revenue": 47881.77,
+          "cogs": -13644.73,
+          "payroll": -26960.27,
+          "operating_expense": -6944.73,
+          "debt_service": -1202.28,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 41747.23,
+          "Ingredients & Supplies": -8555.8,
+          "Payroll": -26960.27,
+          "Rent": -4800.0,
+          "POS & Software": -255.0,
+          "Cash Deposits": 3448.38,
+          "Loan Payments": -1202.28,
+          "Delivery App Sales": 2165.98,
+          "Coffee Beans": -3958.18,
+          "Catering & Events": 520.18,
+          "Packaging & Disposables": -1130.75,
+          "Utilities": -841.59,
+          "Repairs & Maintenance": -385.0,
+          "Insurance": -410.0,
+          "Marketing": -228.14,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 45195.61,
+          "DoorDash": 2165.98,
+          "Hillside Realty Group": 520.18
+        },
+        "net_cash_flow": -4870.24,
+        "net_cash_flow_excl_financing": -4870.24,
+        "ending_cash": 107545.2
+      },
+      "2025-09": {
+        "by_type": {
+          "revenue": 52670.53,
+          "cogs": -16501.51,
+          "operating_expense": -6525.52,
+          "debt_service": -1202.28,
+          "payroll": -18676.98,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 44811.36,
+          "Cash Deposits": 4790.25,
+          "Ingredients & Supplies": -10896.88,
+          "Rent": -4800.0,
+          "Delivery App Sales": 2342.02,
+          "POS & Software": -255.0,
+          "Coffee Beans": -4308.84,
+          "Loan Payments": -1202.28,
+          "Packaging & Disposables": -1295.79,
+          "Payroll": -18676.98,
+          "Utilities": -767.04,
+          "Insurance": -410.0,
+          "Marketing": -268.48,
+          "Catering & Events": 726.9,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 49601.61,
+          "DoorDash": 2342.02,
+          "Riverside Yoga Studio": 726.9
+        },
+        "net_cash_flow": 5764.24,
+        "net_cash_flow_excl_financing": 5764.24,
+        "ending_cash": 113309.44
+      },
+      "2025-10": {
+        "by_type": {
+          "revenue": 57362.92,
+          "operating_expense": -6581.32,
+          "cogs": -17234.24,
+          "debt_service": -1202.28,
+          "payroll": -18979.97,
+          "tax": -2797.11,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 49206.1,
+          "Delivery App Sales": 3209.73,
+          "Rent": -4800.0,
+          "Coffee Beans": -5910.02,
+          "Ingredients & Supplies": -10021.07,
+          "POS & Software": -255.0,
+          "Loan Payments": -1202.28,
+          "Cash Deposits": 4170.15,
+          "Catering & Events": 776.94,
+          "Payroll": -18979.97,
+          "Packaging & Disposables": -1303.15,
+          "Utilities": -836.23,
+          "Insurance": -410.0,
+          "Marketing": -255.09,
+          "Taxes": -2797.11,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 53376.25,
+          "DoorDash": 3209.73,
+          "Riverside Yoga Studio": 776.94
+        },
+        "net_cash_flow": 6568.0,
+        "net_cash_flow_excl_financing": 6568.0,
+        "ending_cash": 119877.44
+      },
+      "2025-11": {
+        "by_type": {
+          "revenue": 58548.23,
+          "operating_expense": -6679.21,
+          "cogs": -16567.22,
+          "debt_service": -1202.28,
+          "payroll": -19055.22,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 51124.98,
+          "Rent": -4800.0,
+          "Cash Deposits": 4361.73,
+          "Ingredients & Supplies": -10208.52,
+          "POS & Software": -255.0,
+          "Delivery App Sales": 2642.51,
+          "Loan Payments": -1202.28,
+          "Coffee Beans": -4878.39,
+          "Payroll": -19055.22,
+          "Catering & Events": 419.01,
+          "Packaging & Disposables": -1480.31,
+          "Utilities": -957.9,
+          "Insurance": -410.0,
+          "Marketing": -231.31,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 55486.71,
+          "DoorDash": 2642.51,
+          "Riverside Yoga Studio": 419.01
+        },
+        "net_cash_flow": 11044.3,
+        "net_cash_flow_excl_financing": 11044.3,
+        "ending_cash": 130921.74
+      },
+      "2025-12": {
+        "by_type": {
+          "revenue": 63729.75,
+          "cogs": -19242.51,
+          "operating_expense": -6952.59,
+          "payroll": -19611.63,
+          "debt_service": -1202.28,
+          "transfer": -10000.0,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 53764.09,
+          "Cash Deposits": 5750.71,
+          "Ingredients & Supplies": -12701.38,
+          "Rent": -4800.0,
+          "Delivery App Sales": 3622.07,
+          "POS & Software": -255.0,
+          "Repairs & Maintenance": -240.0,
+          "Coffee Beans": -5022.78,
+          "Payroll": -19611.63,
+          "Loan Payments": -1202.28,
+          "Packaging & Disposables": -1518.35,
+          "Utilities": -942.25,
+          "Insurance": -410.0,
+          "Transfers": -10000.0,
+          "Catering & Events": 592.88,
+          "Marketing": -280.34,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 59514.8,
+          "DoorDash": 3622.07,
+          "Oakridge Library Friends": 592.88
+        },
+        "net_cash_flow": 12720.74,
+        "net_cash_flow_excl_financing": 12720.74,
+        "ending_cash": 143642.48
+      },
+      "2026-01": {
+        "by_type": {
+          "revenue": 59769.36,
+          "cogs": -17957.84,
+          "operating_expense": -6863.28,
+          "payroll": -29205.96,
+          "debt_service": -1202.28,
+          "tax": -2954.53,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 51895.98,
+          "Coffee Beans": -6099.1,
+          "Rent": -4800.0,
+          "Ingredients & Supplies": -10444.26,
+          "Payroll": -29205.96,
+          "POS & Software": -255.0,
+          "Cash Deposits": 4359.63,
+          "Loan Payments": -1202.28,
+          "Delivery App Sales": 2684.05,
+          "Packaging & Disposables": -1414.48,
+          "Utilities": -890.23,
+          "Insurance": -410.0,
+          "Marketing": -233.05,
+          "Taxes": -2954.53,
+          "Licenses & Permits": -250.0,
+          "Catering & Events": 829.7,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 56255.61,
+          "DoorDash": 2684.05,
+          "Riverside Yoga Studio": 829.7
+        },
+        "net_cash_flow": -2414.53,
+        "net_cash_flow_excl_financing": -2414.53,
+        "ending_cash": 141227.95
+      },
+      "2026-02": {
+        "by_type": {
+          "revenue": 50072.98,
+          "operating_expense": -7171.26,
+          "cogs": -15267.71,
+          "debt_service": -1202.28,
+          "payroll": -18801.63,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 42388.27,
+          "Rent": -4800.0,
+          "Cash Deposits": 4175.16,
+          "Ingredients & Supplies": -9252.38,
+          "POS & Software": -255.0,
+          "Delivery App Sales": 2556.5,
+          "Coffee Beans": -4633.69,
+          "Loan Payments": -1202.28,
+          "Packaging & Disposables": -1381.64,
+          "Utilities": -1008.02,
+          "Payroll": -18801.63,
+          "Insurance": -410.0,
+          "Catering & Events": 953.05,
+          "Repairs & Maintenance": -410.0,
+          "Marketing": -263.24,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 46563.43,
+          "DoorDash": 2556.5,
+          "Maple Street Dental": 953.05
+        },
+        "net_cash_flow": 3630.1,
+        "net_cash_flow_excl_financing": 3630.1,
+        "ending_cash": 144858.05
+      },
+      "2026-03": {
+        "by_type": {
+          "revenue": 56226.14,
+          "operating_expense": -7327.42,
+          "cogs": -16695.76,
+          "debt_service": -1202.28,
+          "transfer": 10000.0,
+          "payroll": -18719.19,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 47793.35,
+          "Rent": -4800.0,
+          "Cash Deposits": 4945.29,
+          "Ingredients & Supplies": -11052.59,
+          "POS & Software": -255.0,
+          "Delivery App Sales": 2462.72,
+          "Coffee Beans": -4381.59,
+          "Loan Payments": -1202.28,
+          "Catering & Events": 1024.78,
+          "Packaging & Disposables": -1261.58,
+          "Transfers": 10000.0,
+          "Utilities": -850.64,
+          "Payroll": -18719.19,
+          "Insurance": -410.0,
+          "Licenses & Permits": -780.0,
+          "Marketing": -206.78,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 52738.64,
+          "DoorDash": 2462.72,
+          "Maple Street Dental": 1024.78
+        },
+        "net_cash_flow": 8281.49,
+        "net_cash_flow_excl_financing": 8281.49,
+        "ending_cash": 153139.54
+      },
+      "2026-04": {
+        "by_type": {
+          "revenue": 51382.22,
+          "operating_expense": -6533.24,
+          "cogs": -15175.76,
+          "debt_service": -1202.28,
+          "payroll": -18132.32,
+          "tax": -2986.34,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 44036.24,
+          "Delivery App Sales": 3040.26,
+          "Rent": -4800.0,
+          "Coffee Beans": -5296.18,
+          "Ingredients & Supplies": -8692.04,
+          "POS & Software": -255.0,
+          "Loan Payments": -1202.28,
+          "Cash Deposits": 3802.05,
+          "Catering & Events": 503.67,
+          "Payroll": -18132.32,
+          "Packaging & Disposables": -1187.54,
+          "Utilities": -800.84,
+          "Insurance": -410.0,
+          "Marketing": -242.4,
+          "Taxes": -2986.34,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 47838.29,
+          "DoorDash": 3040.26,
+          "Oakridge Library Friends": 503.67
+        },
+        "net_cash_flow": 3352.28,
+        "net_cash_flow_excl_financing": 3352.28,
+        "ending_cash": 156491.82
+      },
+      "2026-05": {
+        "by_type": {
+          "revenue": 50811.7,
+          "cogs": -14243.69,
+          "operating_expense": -6747.01,
+          "debt_service": -1202.28,
+          "payroll": -17949.77,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 44154.92,
+          "Ingredients & Supplies": -8881.54,
+          "Rent": -4800.0,
+          "POS & Software": -255.0,
+          "Cash Deposits": 3670.28,
+          "Loan Payments": -1202.28,
+          "Catering & Events": 667.77,
+          "Delivery App Sales": 2318.73,
+          "Coffee Beans": -4131.55,
+          "Repairs & Maintenance": -195.0,
+          "Payroll": -17949.77,
+          "Packaging & Disposables": -1230.6,
+          "Utilities": -797.18,
+          "Insurance": -410.0,
+          "Marketing": -264.83,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 47825.2,
+          "Hillside Realty Group": 667.77,
+          "DoorDash": 2318.73
+        },
+        "net_cash_flow": 6668.95,
+        "net_cash_flow_excl_financing": 6668.95,
+        "ending_cash": 163160.77
+      },
+      "2026-06": {
+        "by_type": {
+          "revenue": 47778.76,
+          "cogs": -14797.73,
+          "operating_expense": -6577.77,
+          "payroll": -18220.88,
+          "debt_service": -1202.28,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 40203.01,
+          "Cash Deposits": 4430.74,
+          "Ingredients & Supplies": -9732.36,
+          "Rent": -4800.0,
+          "Delivery App Sales": 2253.65,
+          "POS & Software": -255.0,
+          "Coffee Beans": -3873.49,
+          "Payroll": -18220.88,
+          "Loan Payments": -1202.28,
+          "Packaging & Disposables": -1191.88,
+          "Utilities": -849.37,
+          "Catering & Events": 891.36,
+          "Insurance": -410.0,
+          "Marketing": -238.4,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 44633.75,
+          "DoorDash": 2253.65,
+          "Riverside Yoga Studio": 891.36
+        },
+        "net_cash_flow": 2980.1,
+        "net_cash_flow_excl_financing": 2980.1,
+        "ending_cash": 166140.87
+      },
+      "2026-07": {
+        "by_type": {
+          "revenue": 46368.8,
+          "operating_expense": -6547.88,
+          "cogs": -14016.11,
+          "payroll": -26662.03,
+          "debt_service": -1202.28,
+          "tax": -3103.55,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 39701.71,
+          "Delivery App Sales": 2676.54,
+          "Rent": -4800.0,
+          "Coffee Beans": -4777.13,
+          "Ingredients & Supplies": -8218.84,
+          "Payroll": -26662.03,
+          "POS & Software": -255.0,
+          "Loan Payments": -1202.28,
+          "Cash Deposits": 3488.39,
+          "Packaging & Disposables": -1020.14,
+          "Utilities": -823.63,
+          "Insurance": -410.0,
+          "Catering & Events": 502.16,
+          "Marketing": -234.25,
+          "Taxes": -3103.55,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 43190.1,
+          "DoorDash": 2676.54,
+          "Oakridge Library Friends": 502.16
+        },
+        "net_cash_flow": -9163.05,
+        "net_cash_flow_excl_financing": -9163.05,
+        "ending_cash": 156977.82
+      },
+      "2026-08": {
+        "by_type": {
+          "revenue": 48964.06,
+          "operating_expense": -6985.34,
+          "cogs": -13549.45,
+          "debt_service": -1202.28,
+          "payroll": -18220.34,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 41589.76,
+          "Rent": -4800.0,
+          "Cash Deposits": 4468.49,
+          "Ingredients & Supplies": -8689.07,
+          "POS & Software": -255.0,
+          "Delivery App Sales": 2154.06,
+          "Loan Payments": -1202.28,
+          "Coffee Beans": -3807.73,
+          "Packaging & Disposables": -1052.65,
+          "Utilities": -909.4,
+          "Payroll": -18220.34,
+          "Insurance": -410.0,
+          "Marketing": -225.94,
+          "Catering & Events": 751.75,
+          "Repairs & Maintenance": -360.0,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 46058.25,
+          "DoorDash": 2154.06,
+          "Maple Street Dental": 751.75
+        },
+        "net_cash_flow": 5006.65,
+        "net_cash_flow_excl_financing": 5006.65,
+        "ending_cash": 161984.47
+      },
+      "2026-09": {
+        "by_type": {
+          "revenue": 51820.34,
+          "cogs": -15635.96,
+          "operating_expense": -6494.33,
+          "debt_service": -1202.28,
+          "uncategorized": -86.43,
+          "payroll": -18473.01,
+          "capital_expenditure": -6250.0,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 44374.24,
+          "Ingredients & Supplies": -10045.65,
+          "Rent": -4800.0,
+          "Delivery App Sales": 2983.71,
+          "Coffee Beans": -4265.38,
+          "POS & Software": -255.0,
+          "Loan Payments": -1202.28,
+          "Cash Deposits": 3820.54,
+          "Uncategorized": -86.43,
+          "Packaging & Disposables": -1324.93,
+          "Payroll": -18473.01,
+          "Utilities": -791.23,
+          "Insurance": -410.0,
+          "Marketing": -213.1,
+          "Equipment Purchases": -6250.0,
+          "Catering & Events": 641.85,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 48194.78,
+          "DoorDash": 2983.71,
+          "Oakridge Library Friends": 641.85
+        },
+        "net_cash_flow": -321.67,
+        "net_cash_flow_excl_financing": -321.67,
+        "ending_cash": 161662.8
+      },
+      "2026-10": {
+        "by_type": {
+          "revenue": 58644.01,
+          "cogs": -19978.87,
+          "operating_expense": -6590.66,
+          "uncategorized": -12.17,
+          "debt_service": -1202.28,
+          "payroll": -19483.03,
+          "tax": -3188.88,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 50841.42,
+          "Coffee Beans": -6079.23,
+          "Rent": -4800.0,
+          "Ingredients & Supplies": -12577.64,
+          "POS & Software": -255.0,
+          "Uncategorized": -12.17,
+          "Cash Deposits": 4246.87,
+          "Loan Payments": -1202.28,
+          "Delivery App Sales": 2569.5,
+          "Payroll": -19483.03,
+          "Packaging & Disposables": -1322.0,
+          "Utilities": -857.01,
+          "Catering & Events": 986.22,
+          "Insurance": -410.0,
+          "Marketing": -243.65,
+          "Taxes": -3188.88,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 55088.29,
+          "DoorDash": 2569.5,
+          "Maple Street Dental": 986.22
+        },
+        "net_cash_flow": 4188.12,
+        "net_cash_flow_excl_financing": 4188.12,
+        "ending_cash": 165850.92
+      },
+      "2026-11": {
+        "by_type": {
+          "revenue": 41138.0,
+          "operating_expense": -10107.81,
+          "cogs": -17387.28,
+          "uncategorized": -184.9,
+          "debt_service": -1202.28,
+          "payroll": -19268.53,
+          "owner_draw": -4000.0
+        },
+        "by_category": {
+          "Card Sales": 34578.1,
+          "Rent": -4800.0,
+          "Cash Deposits": 3893.68,
+          "Ingredients & Supplies": -10935.55,
+          "POS & Software": -255.0,
+          "Delivery App Sales": 1828.12,
+          "Uncategorized": -184.9,
+          "Coffee Beans": -4943.69,
+          "Loan Payments": -1202.28,
+          "Payroll": -19268.53,
+          "Packaging & Disposables": -1508.04,
+          "Catering & Events": 838.1,
+          "Utilities": -911.7,
+          "Insurance": -410.0,
+          "Repairs & Maintenance": -3480.0,
+          "Marketing": -226.11,
+          "Owner Draws": -4000.0,
+          "Bank & Card Fees": -25.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 38471.78,
+          "DoorDash": 1828.12,
+          "Oakridge Library Friends": 838.1
+        },
+        "net_cash_flow": -11012.8,
+        "net_cash_flow_excl_financing": -11012.8,
+        "ending_cash": 154838.12
+      }
+    }
+  },
+  "nimbus_labs": {
+    "business_name": "Nimbus Labs",
+    "template_id": "saas_startup",
+    "rows": 601,
+    "first_date": "2025-12-01",
+    "last_date": "2026-11-30",
+    "total_in": 1141535.98,
+    "total_out": -987335.26,
+    "opening_cash": 160000.0,
+    "ending_cash": 314200.72,
+    "months": {
+      "2025-12": {
+        "by_type": {
+          "revenue": 12077.81,
+          "operating_expense": -12089.7,
+          "cogs": -6715.33,
+          "payroll": -35540.35
+        },
+        "by_category": {
+          "Subscription Revenue": 12077.81,
+          "Software & Tools": -343.75,
+          "Office & Coworking": -3200.0,
+          "Cloud Hosting": -5487.55,
+          "Legal & Accounting": -650.0,
+          "Third-Party Services": -1227.78,
+          "Payroll": -35540.35,
+          "Insurance": -480.0,
+          "Contractors": -4738.19,
+          "Marketing & Ads": -2677.76
+        },
+        "revenue_by_counterparty": {
+          "(none)": 12077.81
+        },
+        "net_cash_flow": -42267.57,
+        "net_cash_flow_excl_financing": -42267.57,
+        "ending_cash": 117732.43
+      },
+      "2026-01": {
+        "by_type": {
+          "revenue": 12900.53,
+          "operating_expense": -27528.51,
+          "cogs": -6955.07,
+          "payroll": -35539.84,
+          "financing": 900000.0
+        },
+        "by_category": {
+          "Subscription Revenue": 12900.53,
+          "Software & Tools": -343.75,
+          "Office & Coworking": -3200.0,
+          "Cloud Hosting": -5712.43,
+          "Legal & Accounting": -15150.0,
+          "Contractors": -5225.74,
+          "Third-Party Services": -1242.64,
+          "Payroll": -35539.84,
+          "Insurance": -480.0,
+          "Marketing & Ads": -3114.02,
+          "Investment & Loan Proceeds": 900000.0,
+          "Bank Fees": -15.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 12900.53
+        },
+        "net_cash_flow": 842877.11,
+        "net_cash_flow_excl_financing": -57122.89,
+        "ending_cash": 960609.54
+      },
+      "2026-02": {
+        "by_type": {
+          "revenue": 14257.71,
+          "operating_expense": -15465.56,
+          "cogs": -7361.7,
+          "capital_expenditure": -7740.0,
+          "payroll": -56637.53
+        },
+        "by_category": {
+          "Subscription Revenue": 14257.71,
+          "Software & Tools": -550.0,
+          "Office & Coworking": -4600.0,
+          "Cloud Hosting": -6087.16,
+          "Legal & Accounting": -650.0,
+          "Third-Party Services": -1274.54,
+          "Computer Equipment": -7740.0,
+          "Travel & Meals": -1056.71,
+          "Payroll": -56637.53,
+          "Insurance": -480.0,
+          "Marketing & Ads": -3436.86,
+          "Contractors": -4691.99
+        },
+        "revenue_by_counterparty": {
+          "(none)": 14257.71
+        },
+        "net_cash_flow": -72947.08,
+        "net_cash_flow_excl_financing": -72947.08,
+        "ending_cash": 887662.46
+      },
+      "2026-03": {
+        "by_type": {
+          "revenue": 15919.43,
+          "operating_expense": -14826.19,
+          "tax": -450.0,
+          "cogs": -7445.37,
+          "payroll": -56849.64
+        },
+        "by_category": {
+          "Subscription Revenue": 15919.43,
+          "Software & Tools": -550.0,
+          "Office & Coworking": -4600.0,
+          "Taxes": -450.0,
+          "Cloud Hosting": -6168.25,
+          "Legal & Accounting": -650.0,
+          "Third-Party Services": -1277.12,
+          "Contractors": -5057.29,
+          "Payroll": -56849.64,
+          "Insurance": -480.0,
+          "Marketing & Ads": -3488.9
+        },
+        "revenue_by_counterparty": {
+          "(none)": 15919.43
+        },
+        "net_cash_flow": -63651.77,
+        "net_cash_flow_excl_financing": -63651.77,
+        "ending_cash": 824010.69
+      },
+      "2026-04": {
+        "by_type": {
+          "revenue": 16867.09,
+          "operating_expense": -15306.06,
+          "cogs": -7509.34,
+          "payroll": -56705.33,
+          "tax": -800.0
+        },
+        "by_category": {
+          "Subscription Revenue": 16867.09,
+          "Software & Tools": -550.0,
+          "Office & Coworking": -4600.0,
+          "Cloud Hosting": -6215.47,
+          "Legal & Accounting": -650.0,
+          "Third-Party Services": -1293.87,
+          "Travel & Meals": -1153.03,
+          "Payroll": -56705.33,
+          "Insurance": -480.0,
+          "Taxes": -800.0,
+          "Marketing & Ads": -3345.39,
+          "Contractors": -4527.64
+        },
+        "revenue_by_counterparty": {
+          "(none)": 16867.09
+        },
+        "net_cash_flow": -63453.64,
+        "net_cash_flow_excl_financing": -63453.64,
+        "ending_cash": 760557.05
+      },
+      "2026-05": {
+        "by_type": {
+          "revenue": 18129.5,
+          "operating_expense": -13812.05,
+          "cogs": -7764.48,
+          "payroll": -56599.99
+        },
+        "by_category": {
+          "Subscription Revenue": 18129.5,
+          "Software & Tools": -550.0,
+          "Office & Coworking": -4600.0,
+          "Cloud Hosting": -6459.36,
+          "Legal & Accounting": -650.0,
+          "Third-Party Services": -1305.12,
+          "Payroll": -56599.99,
+          "Insurance": -480.0,
+          "Marketing & Ads": -3332.05,
+          "Contractors": -4200.0
+        },
+        "revenue_by_counterparty": {
+          "(none)": 18129.5
+        },
+        "net_cash_flow": -60047.02,
+        "net_cash_flow_excl_financing": -60047.02,
+        "ending_cash": 700510.03
+      },
+      "2026-06": {
+        "by_type": {
+          "revenue": 20270.22,
+          "operating_expense": -17100.14,
+          "cogs": -8058.09,
+          "capital_expenditure": -2580.0,
+          "payroll": -63816.42
+        },
+        "by_category": {
+          "Subscription Revenue": 20270.22,
+          "Software & Tools": -618.75,
+          "Office & Coworking": -4600.0,
+          "Cloud Hosting": -6700.67,
+          "Legal & Accounting": -650.0,
+          "Third-Party Services": -1357.42,
+          "Computer Equipment": -2580.0,
+          "Travel & Meals": -1475.67,
+          "Payroll": -63816.42,
+          "Insurance": -480.0,
+          "Marketing & Ads": -3809.38,
+          "Contractors": -5466.34
+        },
+        "revenue_by_counterparty": {
+          "(none)": 20270.22
+        },
+        "net_cash_flow": -71284.43,
+        "net_cash_flow_excl_financing": -71284.43,
+        "ending_cash": 629225.6
+      },
+      "2026-07": {
+        "by_type": {
+          "revenue": 22401.32,
+          "operating_expense": -14841.29,
+          "cogs": -8302.9,
+          "payroll": -64147.14
+        },
+        "by_category": {
+          "Subscription Revenue": 22401.32,
+          "Software & Tools": -618.75,
+          "Office & Coworking": -4600.0,
+          "Cloud Hosting": -6926.14,
+          "Legal & Accounting": -650.0,
+          "Third-Party Services": -1376.76,
+          "Payroll": -64147.14,
+          "Insurance": -480.0,
+          "Contractors": -4752.35,
+          "Marketing & Ads": -3740.19
+        },
+        "revenue_by_counterparty": {
+          "(none)": 22401.32
+        },
+        "net_cash_flow": -64890.01,
+        "net_cash_flow_excl_financing": -64890.01,
+        "ending_cash": 564335.59
+      },
+      "2026-08": {
+        "by_type": {
+          "revenue": 24712.45,
+          "operating_expense": -15448.89,
+          "cogs": -8684.8,
+          "payroll": -63736.33
+        },
+        "by_category": {
+          "Subscription Revenue": 24712.45,
+          "Software & Tools": -618.75,
+          "Office & Coworking": -4600.0,
+          "Cloud Hosting": -7285.24,
+          "Contractors": -5091.73,
+          "Legal & Accounting": -650.0,
+          "Third-Party Services": -1399.56,
+          "Payroll": -63736.33,
+          "Insurance": -480.0,
+          "Marketing & Ads": -4008.41
+        },
+        "revenue_by_counterparty": {
+          "(none)": 24712.45
+        },
+        "net_cash_flow": -63157.57,
+        "net_cash_flow_excl_financing": -63157.57,
+        "ending_cash": 501178.02
+      },
+      "2026-09": {
+        "by_type": {
+          "revenue": 25319.19,
+          "operating_expense": -16691.48,
+          "cogs": -8785.25,
+          "payroll": -63735.39
+        },
+        "by_category": {
+          "Subscription Revenue": 25319.19,
+          "Software & Tools": -618.75,
+          "Office & Coworking": -4600.0,
+          "Cloud Hosting": -7376.94,
+          "Legal & Accounting": -650.0,
+          "Third-Party Services": -1408.31,
+          "Travel & Meals": -1319.07,
+          "Contractors": -4795.49,
+          "Payroll": -63735.39,
+          "Insurance": -480.0,
+          "Marketing & Ads": -4228.17
+        },
+        "revenue_by_counterparty": {
+          "(none)": 25319.19
+        },
+        "net_cash_flow": -63892.93,
+        "net_cash_flow_excl_financing": -63892.93,
+        "ending_cash": 437285.09
+      },
+      "2026-10": {
+        "by_type": {
+          "revenue": 27599.63,
+          "operating_expense": -15770.17,
+          "cogs": -9073.86,
+          "payroll": -64066.91
+        },
+        "by_category": {
+          "Subscription Revenue": 27599.63,
+          "Software & Tools": -618.75,
+          "Office & Coworking": -4600.0,
+          "Cloud Hosting": -7626.11,
+          "Legal & Accounting": -650.0,
+          "Third-Party Services": -1447.75,
+          "Contractors": -4955.15,
+          "Payroll": -64066.91,
+          "Insurance": -480.0,
+          "Marketing & Ads": -4466.27
+        },
+        "revenue_by_counterparty": {
+          "(none)": 27599.63
+        },
+        "net_cash_flow": -61311.31,
+        "net_cash_flow_excl_financing": -61311.31,
+        "ending_cash": 375973.78
+      },
+      "2026-11": {
+        "by_type": {
+          "revenue": 31081.1,
+          "operating_expense": -16632.54,
+          "cogs": -12343.33,
+          "payroll": -63878.29
+        },
+        "by_category": {
+          "Subscription Revenue": 31081.1,
+          "Software & Tools": -618.75,
+          "Office & Coworking": -4600.0,
+          "Contractors": -5509.82,
+          "Cloud Hosting": -10863.62,
+          "Legal & Accounting": -650.0,
+          "Third-Party Services": -1479.71,
+          "Payroll": -63878.29,
+          "Insurance": -480.0,
+          "Marketing & Ads": -4773.97
+        },
+        "revenue_by_counterparty": {
+          "(none)": 31081.1
+        },
+        "net_cash_flow": -61773.06,
+        "net_cash_flow_excl_financing": -61773.06,
+        "ending_cash": 314200.72
+      }
+    }
+  },
+  "brightpath_agency": {
+    "business_name": "Brightpath Agency",
+    "template_id": "service_agency",
+    "rows": 357,
+    "first_date": "2025-12-01",
+    "last_date": "2026-11-30",
+    "total_in": 723950.0,
+    "total_out": -625210.14,
+    "opening_cash": 72000.0,
+    "ending_cash": 170739.86,
+    "months": {
+      "2025-12": {
+        "by_type": {
+          "operating_expense": -7582.43,
+          "revenue": 56900.0,
+          "cogs": -9980.97,
+          "payroll": -27328.9,
+          "owner_draw": -4500.0
+        },
+        "by_category": {
+          "Office Lease": -4200.0,
+          "Software Subscriptions": -1897.73,
+          "Client Revenue": 56900.0,
+          "Professional Fees": -450.0,
+          "Contractors & Freelancers": -9641.98,
+          "Production & Stock Assets": -338.99,
+          "Marketing": -520.7,
+          "Payroll": -27328.9,
+          "Insurance": -310.0,
+          "Utilities & Internet": -189.0,
+          "Bank Fees": -15.0,
+          "Owner Draws": -4500.0
+        },
+        "revenue_by_counterparty": {
+          "Harbor Street Dental Group": 4000.0,
+          "Lumen Health Partners": 27000.0,
+          "Northgate Credit Union": 7500.0,
+          "Cedar & Pine Outfitters": 9000.0,
+          "Bluebird Books": 4700.0,
+          "Verde Kitchen Co": 4700.0
+        },
+        "net_cash_flow": 7507.7,
+        "net_cash_flow_excl_financing": 7507.7,
+        "ending_cash": 79507.7
+      },
+      "2026-01": {
+        "by_type": {
+          "revenue": 59950.0,
+          "operating_expense": -9844.39,
+          "cogs": -9950.05,
+          "payroll": -27088.55,
+          "tax": -4500.0,
+          "owner_draw": -4500.0
+        },
+        "by_category": {
+          "Client Revenue": 59950.0,
+          "Office Lease": -4200.0,
+          "Software Subscriptions": -1897.73,
+          "Professional Fees": -1650.0,
+          "Contractors & Freelancers": -9611.06,
+          "Production & Stock Assets": -338.99,
+          "Marketing": -621.95,
+          "Travel & Meals": -960.71,
+          "Payroll": -27088.55,
+          "Insurance": -310.0,
+          "Taxes": -4500.0,
+          "Utilities & Internet": -189.0,
+          "Bank Fees": -15.0,
+          "Owner Draws": -4500.0
+        },
+        "revenue_by_counterparty": {
+          "Harbor Street Dental Group": 4000.0,
+          "Lumen Health Partners": 27000.0,
+          "Cedar & Pine Outfitters": 9000.0,
+          "Northgate Credit Union": 7500.0,
+          "Summit Ridge Realty": 4650.0,
+          "Bluebird Books": 7800.0
+        },
+        "net_cash_flow": 4067.01,
+        "net_cash_flow_excl_financing": 4067.01,
+        "ending_cash": 83574.71
+      },
+      "2026-02": {
+        "by_type": {
+          "operating_expense": -7677.73,
+          "revenue": 59250.0,
+          "cogs": -9790.65,
+          "payroll": -27139.21,
+          "owner_draw": -4500.0
+        },
+        "by_category": {
+          "Office Lease": -4200.0,
+          "Software Subscriptions": -1897.73,
+          "Client Revenue": 59250.0,
+          "Professional Fees": -450.0,
+          "Contractors & Freelancers": -9451.66,
+          "Production & Stock Assets": -338.99,
+          "Marketing": -616.0,
+          "Payroll": -27139.21,
+          "Insurance": -310.0,
+          "Utilities & Internet": -189.0,
+          "Bank Fees": -15.0,
+          "Owner Draws": -4500.0
+        },
+        "revenue_by_counterparty": {
+          "Harbor Street Dental Group": 4000.0,
+          "Cedar & Pine Outfitters": 9000.0,
+          "Lumen Health Partners": 27000.0,
+          "Northgate Credit Union": 7500.0,
+          "Bluebird Books": 5700.0,
+          "Verde Kitchen Co": 6050.0
+        },
+        "net_cash_flow": 10142.41,
+        "net_cash_flow_excl_financing": 10142.41,
+        "ending_cash": 93717.12
+      },
+      "2026-03": {
+        "by_type": {
+          "operating_expense": -8784.92,
+          "revenue": 60000.0,
+          "cogs": -11424.64,
+          "payroll": -27224.31,
+          "owner_draw": -4500.0
+        },
+        "by_category": {
+          "Office Lease": -4200.0,
+          "Software Subscriptions": -1897.73,
+          "Client Revenue": 60000.0,
+          "Professional Fees": -450.0,
+          "Contractors & Freelancers": -10407.47,
+          "Production & Stock Assets": -1017.17,
+          "Marketing": -589.42,
+          "Travel & Meals": -1133.77,
+          "Payroll": -27224.31,
+          "Insurance": -310.0,
+          "Utilities & Internet": -189.0,
+          "Bank Fees": -15.0,
+          "Owner Draws": -4500.0
+        },
+        "revenue_by_counterparty": {
+          "Lumen Health Partners": 27000.0,
+          "Cedar & Pine Outfitters": 9000.0,
+          "Northgate Credit Union": 7500.0,
+          "Harbor Street Dental Group": 4000.0,
+          "Summit Ridge Realty": 7900.0,
+          "Bluebird Books": 4600.0
+        },
+        "net_cash_flow": 8066.13,
+        "net_cash_flow_excl_financing": 8066.13,
+        "ending_cash": 101783.25
+      },
+      "2026-04": {
+        "by_type": {
+          "operating_expense": -8860.23,
+          "revenue": 61450.0,
+          "cogs": -9822.75,
+          "payroll": -27146.59,
+          "tax": -4500.0,
+          "owner_draw": -4500.0
+        },
+        "by_category": {
+          "Office Lease": -4200.0,
+          "Software Subscriptions": -1897.73,
+          "Client Revenue": 61450.0,
+          "Professional Fees": -1650.0,
+          "Contractors & Freelancers": -9483.76,
+          "Production & Stock Assets": -338.99,
+          "Marketing": -598.5,
+          "Payroll": -27146.59,
+          "Insurance": -310.0,
+          "Taxes": -4500.0,
+          "Utilities & Internet": -189.0,
+          "Bank Fees": -15.0,
+          "Owner Draws": -4500.0
+        },
+        "revenue_by_counterparty": {
+          "Harbor Street Dental Group": 4000.0,
+          "Lumen Health Partners": 27000.0,
+          "Cedar & Pine Outfitters": 9000.0,
+          "Northgate Credit Union": 7500.0,
+          "Bluebird Books": 7000.0,
+          "Summit Ridge Realty": 6950.0
+        },
+        "net_cash_flow": 6620.43,
+        "net_cash_flow_excl_financing": 6620.43,
+        "ending_cash": 108403.68
+      },
+      "2026-05": {
+        "by_type": {
+          "operating_expense": -8831.55,
+          "revenue": 61200.0,
+          "cogs": -9636.58,
+          "payroll": -27123.91,
+          "owner_draw": -4500.0
+        },
+        "by_category": {
+          "Office Lease": -4200.0,
+          "Software Subscriptions": -1897.73,
+          "Client Revenue": 61200.0,
+          "Professional Fees": -450.0,
+          "Production & Stock Assets": -338.99,
+          "Marketing": -672.87,
+          "Travel & Meals": -1096.95,
+          "Contractors & Freelancers": -9297.59,
+          "Payroll": -27123.91,
+          "Insurance": -310.0,
+          "Utilities & Internet": -189.0,
+          "Bank Fees": -15.0,
+          "Owner Draws": -4500.0
+        },
+        "revenue_by_counterparty": {
+          "Lumen Health Partners": 27000.0,
+          "Northgate Credit Union": 7500.0,
+          "Cedar & Pine Outfitters": 9000.0,
+          "Harbor Street Dental Group": 4000.0,
+          "Verde Kitchen Co": 5850.0,
+          "Bluebird Books": 7850.0
+        },
+        "net_cash_flow": 11107.96,
+        "net_cash_flow_excl_financing": 11107.96,
+        "ending_cash": 119511.64
+      },
+      "2026-06": {
+        "by_type": {
+          "operating_expense": -7714.74,
+          "revenue": 62300.0,
+          "cogs": -10250.75,
+          "payroll": -27140.52,
+          "tax": -4500.0,
+          "owner_draw": -4500.0
+        },
+        "by_category": {
+          "Office Lease": -4200.0,
+          "Software Subscriptions": -1897.73,
+          "Client Revenue": 62300.0,
+          "Professional Fees": -450.0,
+          "Contractors & Freelancers": -9326.86,
+          "Production & Stock Assets": -923.89,
+          "Marketing": -653.01,
+          "Payroll": -27140.52,
+          "Insurance": -310.0,
+          "Taxes": -4500.0,
+          "Utilities & Internet": -189.0,
+          "Bank Fees": -15.0,
+          "Owner Draws": -4500.0
+        },
+        "revenue_by_counterparty": {
+          "Lumen Health Partners": 27000.0,
+          "Northgate Credit Union": 7500.0,
+          "Harbor Street Dental Group": 4000.0,
+          "Cedar & Pine Outfitters": 9000.0,
+          "Bluebird Books": 7000.0,
+          "Verde Kitchen Co": 7800.0
+        },
+        "net_cash_flow": 8193.99,
+        "net_cash_flow_excl_financing": 8193.99,
+        "ending_cash": 127705.63
+      },
+      "2026-07": {
+        "by_type": {
+          "operating_expense": -8834.65,
+          "revenue": 61500.0,
+          "cogs": -10858.27,
+          "payroll": -27022.74,
+          "owner_draw": -4500.0
+        },
+        "by_category": {
+          "Office Lease": -4200.0,
+          "Software Subscriptions": -1897.73,
+          "Client Revenue": 61500.0,
+          "Professional Fees": -1650.0,
+          "Production & Stock Assets": -338.99,
+          "Marketing": -572.92,
+          "Contractors & Freelancers": -10519.28,
+          "Payroll": -27022.74,
+          "Insurance": -310.0,
+          "Utilities & Internet": -189.0,
+          "Bank Fees": -15.0,
+          "Owner Draws": -4500.0
+        },
+        "revenue_by_counterparty": {
+          "Lumen Health Partners": 27000.0,
+          "Harbor Street Dental Group": 4000.0,
+          "Cedar & Pine Outfitters": 9000.0,
+          "Northgate Credit Union": 7500.0,
+          "Bluebird Books": 7500.0,
+          "Summit Ridge Realty": 6500.0
+        },
+        "net_cash_flow": 10284.34,
+        "net_cash_flow_excl_financing": 10284.34,
+        "ending_cash": 137989.97
+      },
+      "2026-08": {
+        "by_type": {
+          "operating_expense": -8674.97,
+          "revenue": 60700.0,
+          "cogs": -10783.09,
+          "payroll": -27161.43,
+          "owner_draw": -4500.0
+        },
+        "by_category": {
+          "Office Lease": -4200.0,
+          "Software Subscriptions": -1897.73,
+          "Client Revenue": 60700.0,
+          "Professional Fees": -450.0,
+          "Production & Stock Assets": -338.99,
+          "Marketing": -668.85,
+          "Travel & Meals": -944.39,
+          "Contractors & Freelancers": -10444.1,
+          "Payroll": -27161.43,
+          "Insurance": -310.0,
+          "Utilities & Internet": -189.0,
+          "Bank Fees": -15.0,
+          "Owner Draws": -4500.0
+        },
+        "revenue_by_counterparty": {
+          "Lumen Health Partners": 27000.0,
+          "Harbor Street Dental Group": 4000.0,
+          "Northgate Credit Union": 7500.0,
+          "Cedar & Pine Outfitters": 9000.0,
+          "Bluebird Books": 7900.0,
+          "Atlas Fitness Studios": 5300.0
+        },
+        "net_cash_flow": 9580.51,
+        "net_cash_flow_excl_financing": 9580.51,
+        "ending_cash": 147570.48
+      },
+      "2026-09": {
+        "by_type": {
+          "operating_expense": -7615.7,
+          "revenue": 58150.0,
+          "cogs": -11343.56,
+          "payroll": -27065.55,
+          "tax": -4500.0,
+          "owner_draw": -4500.0
+        },
+        "by_category": {
+          "Office Lease": -4200.0,
+          "Software Subscriptions": -1897.73,
+          "Client Revenue": 58150.0,
+          "Professional Fees": -450.0,
+          "Contractors & Freelancers": -10290.21,
+          "Production & Stock Assets": -1053.35,
+          "Marketing": -553.97,
+          "Payroll": -27065.55,
+          "Insurance": -310.0,
+          "Taxes": -4500.0,
+          "Utilities & Internet": -189.0,
+          "Bank Fees": -15.0,
+          "Owner Draws": -4500.0
+        },
+        "revenue_by_counterparty": {
+          "Lumen Health Partners": 27000.0,
+          "Harbor Street Dental Group": 4000.0,
+          "Northgate Credit Union": 7500.0,
+          "Cedar & Pine Outfitters": 9000.0,
+          "Bluebird Books": 6100.0,
+          "Verde Kitchen Co": 4550.0
+        },
+        "net_cash_flow": 3125.19,
+        "net_cash_flow_excl_financing": 3125.19,
+        "ending_cash": 150695.67
+      },
+      "2026-10": {
+        "by_type": {
+          "operating_expense": -9984.63,
+          "revenue": 60500.0,
+          "cogs": -10951.75,
+          "payroll": -27249.94,
+          "owner_draw": -4500.0
+        },
+        "by_category": {
+          "Office Lease": -4200.0,
+          "Software Subscriptions": -1897.73,
+          "Client Revenue": 60500.0,
+          "Contractors & Freelancers": -10612.76,
+          "Professional Fees": -1650.0,
+          "Production & Stock Assets": -338.99,
+          "Marketing": -660.19,
+          "Travel & Meals": -1062.71,
+          "Payroll": -27249.94,
+          "Insurance": -310.0,
+          "Utilities & Internet": -189.0,
+          "Bank Fees": -15.0,
+          "Owner Draws": -4500.0
+        },
+        "revenue_by_counterparty": {
+          "Cedar & Pine Outfitters": 9000.0,
+          "Harbor Street Dental Group": 4000.0,
+          "Lumen Health Partners": 27000.0,
+          "Northgate Credit Union": 7500.0,
+          "Summit Ridge Realty": 7300.0,
+          "Bluebird Books": 5700.0
+        },
+        "net_cash_flow": 7813.68,
+        "net_cash_flow_excl_financing": 7813.68,
+        "ending_cash": 158509.35
+      },
+      "2026-11": {
+        "by_type": {
+          "operating_expense": -7605.73,
+          "revenue": 62050.0,
+          "cogs": -10370.53,
+          "payroll": -27343.23,
+          "owner_draw": -4500.0
+        },
+        "by_category": {
+          "Office Lease": -4200.0,
+          "Software Subscriptions": -1897.73,
+          "Client Revenue": 62050.0,
+          "Professional Fees": -450.0,
+          "Production & Stock Assets": -338.99,
+          "Marketing": -544.0,
+          "Contractors & Freelancers": -10031.54,
+          "Payroll": -27343.23,
+          "Insurance": -310.0,
+          "Utilities & Internet": -189.0,
+          "Bank Fees": -15.0,
+          "Owner Draws": -4500.0
+        },
+        "revenue_by_counterparty": {
+          "Harbor Street Dental Group": 4000.0,
+          "Lumen Health Partners": 27000.0,
+          "Cedar & Pine Outfitters": 9000.0,
+          "Northgate Credit Union": 7500.0,
+          "Summit Ridge Realty": 7650.0,
+          "Bluebird Books": 6900.0
+        },
+        "net_cash_flow": 12230.51,
+        "net_cash_flow_excl_financing": 12230.51,
+        "ending_cash": 170739.86
+      }
+    }
+  }
+}

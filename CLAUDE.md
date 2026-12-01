@@ -561,7 +561,8 @@ Submit as PDF or Word.
 
 ## 15. Current status
 - **Step 1 — Setup:** done 2026-12-01.
-- **Step 2a — Industry templates:** built 2026-12-01, waiting for my test confirmation. **Next: Step 2b — Sample data generator.**
+- **Step 2a — Industry templates:** done 2026-12-01.
+- **Step 2b — Sample data generator:** built 2026-12-01, waiting for my test confirmation. **Next: Step 3 — Profiles, storage, audit log, ui_helpers.**
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -580,3 +581,8 @@ Submit as PDF or Word.
 9. **Pinned packages:** pandas 2.3.3 (pandas 3.x requires Python 3.11+, which would break the "Python 3.10+" requirement) and seaborn 0.13.2.
 10. **Rule keywords match at the start of a word** (case-insensitive): "RENT" matches "RENT" and "RENTAL" but not "PARENT" or "CURRENT"; "IRS" doesn't match "FIRST". Implemented in Step 5; the same rule is used in `tests/test_templates.py`.
 11. **Template format** (`templates/*.json`): `template_id`, `name`, `description`, `default_targets` {`target_gross_margin_pct`, `target_net_margin_pct`}, `categories` [{`name`, `type`}], `rules` [{`keyword`, `category`}] in priority order (first match wins; same format as a business's `rules.json`), and `kpis` [{`kind`, `label`, `description`, plus `type` or `category` when the kind needs one]. KPI kinds: `average_daily_revenue`, `type_pct_of_revenue`, `category_pct_of_revenue`, `revenue_growth_mom_pct`, `monthly_burn`, `runway_months`, `top_customer_share_pct` (calculated in Step 6; burn and runway in Step 7). Default targets are rough starting points the owner can edit, not sourced benchmarks.
+12. **`profile.json` format:** `business_name`, `slug`, `template_id`, `is_sample`, `sample_data_file` (samples only), `opening_cash`, `opening_cash_date`, `target_gross_margin_pct`, `target_net_margin_pct`, `loans` [{`name`, `balance`, `annual_rate_pct`, `monthly_payment`, `remaining_months`, `is_variable`} — current values as of the end of the data], and `settings` (per-business overrides of `config.json` keys, e.g. `min_cash_cushion_months`, `default_discount_rate`, `large_payment_threshold`). **`budget.json` format:** `{"monthly_budget": {"<category>": <positive monthly amount>}}` for revenue and expense categories.
+13. **Counterparty and concentration:** payment-processor deposits (Square, Stripe) have a blank counterparty because they combine many individual customers. Customer concentration = top *named* customer's revenue ÷ *total* revenue over the lookback. If no revenue has a named customer, the check (and the "largest customer leaves" scenario) says it's unavailable.
+14. **Large payment check** excludes `payroll`, `debt_service`, and `transfer` (moving money between your own accounts isn't a payment).
+15. **Import duplicates:** an exact repeat (same date, description, amount) is skipped whether it was imported before or appears twice in the same file. The sample CSVs contain no exact repeats; the planted duplicate payment is on different dates, so the importer keeps it and the risk check flags it.
+16. **Sample data answer key:** `sample_data/expected_totals.json`, written by the generator, holds monthly totals (signed: in +, out −) by category type, category, and revenue customer, plus net cash flow and ending cash. `tests/test_sample_data.py` checks every planted issue against it and checks that the committed sample files match a fresh run of the generator.

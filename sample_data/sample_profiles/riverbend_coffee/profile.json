@@ -1,0 +1,26 @@
+{
+  "business_name": "Riverbend Coffee Co.",
+  "slug": "riverbend_coffee",
+  "template_id": "coffee_shop",
+  "is_sample": true,
+  "sample_data_file": "riverbend_coffee_transactions.csv",
+  "opening_cash": 110000.0,
+  "opening_cash_date": "2025-05-31",
+  "target_gross_margin_pct": 65,
+  "target_net_margin_pct": 8,
+  "loans": [
+    {
+      "name": "Espresso equipment loan (Cascade Community Bank)",
+      "balance": 27746.25,
+      "annual_rate_pct": 7.5,
+      "monthly_payment": 1202.28,
+      "remaining_months": 25,
+      "is_variable": false
+    }
+  ],
+  "settings": {
+    "min_cash_cushion_months": 2,
+    "default_discount_rate": 10,
+    "large_payment_threshold": 5000
+  }
+}

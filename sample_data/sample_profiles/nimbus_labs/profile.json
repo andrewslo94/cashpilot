@@ -1,0 +1,17 @@
+{
+  "business_name": "Nimbus Labs",
+  "slug": "nimbus_labs",
+  "template_id": "saas_startup",
+  "is_sample": true,
+  "sample_data_file": "nimbus_labs_transactions.csv",
+  "opening_cash": 160000.0,
+  "opening_cash_date": "2025-11-30",
+  "target_gross_margin_pct": 75,
+  "target_net_margin_pct": 0,
+  "loans": [],
+  "settings": {
+    "min_cash_cushion_months": 2,
+    "default_discount_rate": 10,
+    "large_payment_threshold": 5000
+  }
+}

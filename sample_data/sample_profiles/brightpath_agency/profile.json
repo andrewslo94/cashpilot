@@ -1,0 +1,17 @@
+{
+  "business_name": "Brightpath Agency",
+  "slug": "brightpath_agency",
+  "template_id": "service_agency",
+  "is_sample": true,
+  "sample_data_file": "brightpath_agency_transactions.csv",
+  "opening_cash": 72000.0,
+  "opening_cash_date": "2025-11-30",
+  "target_gross_margin_pct": 50,
+  "target_net_margin_pct": 15,
+  "loans": [],
+  "settings": {
+    "min_cash_cushion_months": 2,
+    "default_discount_rate": 10,
+    "large_payment_threshold": 5000
+  }
+}

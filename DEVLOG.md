@@ -113,3 +113,51 @@ default targets, and industry KPIs.
   that the owner edits in Settings. They're not presented as official industry benchmarks.
 - KPIs are described by "kind" (for example, "ingredient cost as % of revenue"), so one
   calculation in Step 6 can serve many templates.
+
+---
+
+## 2026-12-01 - Step 2b: Sample data generator
+
+**What I asked the coding agent to do:** Build the sample data generator, PLANTED_ISSUES.md, and
+ready-made profiles and budgets for the three sample businesses.
+
+**What was built:**
+- `scripts/generate_sample_data.py` uses fixed random seeds, so running it again gives identical
+  files. It writes:
+  - three transaction CSVs: Riverbend Coffee (1,315 rows, 18 months), Nimbus Labs (601 rows,
+    12 months), and Brightpath Agency (357 rows, 12 months)
+  - `malformed_transactions.csv`
+  - a `profile.json` and `budget.json` for each sample business
+  - `expected_totals.json`, an answer key with monthly totals for every business
+- `sample_data/PLANTED_ISSUES.md`: every planted issue, where it is in the data, the expected
+  flag, and what should NOT be flagged.
+- `tests/test_sample_data.py`: 17 new tests (28 in total). They cover reproducibility, clean CSV
+  files, every row landing in its intended category, and every planted issue being present.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:** The first run missed some targets, so the agent measured the data and
+adjusted it. The test file now checks all of these automatically:
+- Nimbus runway came out at 6.2 months instead of about 5. Fixed by lowering its opening cash.
+- The duplicate Sysco payment pushed October's margin below target too, which blurred the
+  "one low-margin month" story. Fixed by making the duplicate a second payment of a regular
+  delivery invoice, so only one payment is extra.
+- Brightpath's largest contractor was 42% of its direct costs, which would trigger an unplanned
+  vendor-concentration flag. Fixed by rebalancing two freelancers' monthly amounts.
+- A test helper crashed for a business with no named customers (Nimbus). Fixed to return
+  "none" instead.
+- Git on Windows can change line endings when it checks out files. That would make the
+  "committed files are up to date" test fail on a Windows computer, like the professor's, even
+  though the data is identical. The test now ignores line-ending differences.
+
+**Decisions made and why:**
+- Planted issues come from a realistic story instead of random noise. For example, Riverbend's
+  espresso machine breaks in November, which causes the low-margin month, the repair spike, and
+  the revenue drop together. This makes the demo easier to explain.
+- The generator records the category it intended for every row. That gives an answer key that
+  doesn't depend on CashPilot's own code, so later steps can be checked against it.
+- Card-processor deposits (Square, Stripe) have no customer name, because they combine many
+  customers. Otherwise "Square" would look like one giant customer and trigger a false
+  concentration alarm.
+- PLANTED_ISSUES.md also lists what should NOT be flagged, so we can catch false alarms
+  (especially on the healthy Riverbend sample).
