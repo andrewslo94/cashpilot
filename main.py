@@ -15,8 +15,9 @@ import sys
 import traceback
 from datetime import date, datetime
 
-from cashpilot import importer, profile, storage
+from cashpilot import categorizer, importer, profile, storage
 from cashpilot import ui_helpers as ui
+from cashpilot.categorizer import RuleError
 from cashpilot.importer import ImportFileError
 from cashpilot.profile import ProfileError
 from cashpilot.storage import StorageError
@@ -61,7 +62,7 @@ BUSINESS_MENU = [
 MAIN_MENU = [
     ("1", "Dashboard - 3 things to know", 8),
     ("2", "Import transactions", None),
-    ("3", "Review uncategorized transactions", 5),
+    ("3", "Review uncategorized transactions", None),
     ("4", "Budget & performance (P&L, budget vs actual)", 6),
     ("5", "Cash forecast & runway", 7),
     ("6", "Risk & controls check", 8),
@@ -94,6 +95,7 @@ ACTION_LABELS = {
     "business_created": "Business created",
     "import": "Import",
     "rule_created": "Rule created",
+    "category_assigned": "Categorized",
     "budget_saved": "Budget saved",
     "flag_reviewed": "Flag reviewed",
     "decision_saved": "Decision saved",
@@ -102,8 +104,24 @@ ACTION_LABELS = {
     "settings_changed": "Settings changed",
 }
 
+# Plain-English meaning of each category type, shown when the owner picks a category.
+TYPE_LABELS = {
+    "revenue": "sales income",
+    "cogs": "cost of goods sold",
+    "operating_expense": "operating expense",
+    "payroll": "payroll",
+    "tax": "tax",
+    "debt_service": "loan payment",
+    "capital_expenditure": "equipment or other big purchase",
+    "owner_draw": "money the owner takes out",
+    "financing": "investment or loan money received",
+    "transfer": "move between your own accounts",
+}
+
 HISTORY_PAGE_SIZE = 15
 PROBLEM_ROWS_SHOWN = 25     # rows with problems listed after an import (the rest are counted)
+GROUPS_SHOWN = 20           # uncategorized groups listed at once, biggest first
+GROUP_ROWS_SHOWN = 10       # transactions shown when one group is opened
 ERROR_LOG = storage.BUSINESSES_DIR / "error_log.txt"
 
 
@@ -149,6 +167,9 @@ def run_safely(screen, *args):
     except ImportFileError as error:
         print("\n  That file couldn't be imported:")
         ui.print_wrapped(str(error), indent="    ")
+    except RuleError as error:
+        print("\n  That couldn't be saved:")
+        ui.print_wrapped(str(error), indent="    ")
     except Exception:  # last-resort safety net: never show a traceback to the user
         log_unexpected_error()
     ui.pause()
@@ -183,9 +204,21 @@ def show_welcome():
 
 
 def open_business(folder):
-    """Load a business's profile and check its settings. Returns the open business."""
+    """
+    Load a business's profile and check its settings. Also runs the category
+    rules on any saved transactions that are still Uncategorized (for example,
+    ones imported before a rule existed). Returns the open business.
+    """
     loaded = profile.load_profile(folder)
     profile.effective_settings(loaded, storage.load_config())
+    try:
+        template = profile.load_template(loaded["template_id"])
+        count = categorizer.apply_rules_to_saved(folder, template)
+    except StorageError:
+        count = 0    # a damaged file is explained in the header and on the screens that use it
+    if count:
+        print(f"\n  Your category rules sorted {plural(count, 'transaction')} that were "
+              f"{categorizer.UNCATEGORIZED}.")
     return {"folder": folder, "profile": loaded}
 
 
@@ -345,7 +378,11 @@ def describe_transactions(folder):
     if not transactions:
         return "none yet (choose 2 to import a bank file)"
     dates = [transaction["date"] for transaction in transactions]
-    return f"{len(transactions):,}, from {min(dates)} to {max(dates)}"
+    text = f"{len(transactions):,}, from {min(dates)} to {max(dates)}"
+    waiting = len([t for t in transactions if t["category"] == categorizer.UNCATEGORIZED])
+    if waiting:
+        text += f" ({waiting:,} uncategorized)"
+    return text
 
 
 def print_business_header(business):
@@ -378,6 +415,8 @@ def run_main_menu(business):
             return "switch"
         if choice == "2":
             run_safely(import_screen, business)
+        elif choice == "3":
+            run_safely(review_screen, business)
         elif choice == "10":
             run_safely(activity_history_screen, business)
         elif choice == "11":
@@ -401,7 +440,9 @@ def import_screen(business):
     ui.print_wrapped("Type the file's location, or drag the file into this window, then press "
                      "Enter. Example: sample_data/malformed_transactions.csv")
     path = importer.path_from_text(ui.ask_text("CSV file (q to cancel)", max_length=1000))
-    report = importer.check_file(path, storage.load_transactions(business["folder"]))
+    template = profile.load_template(business["profile"]["template_id"])
+    report = importer.check_file(path, storage.load_transactions(business["folder"]),
+                                 categorizer.all_rules(business["folder"], template))
     print_import_summary(report)
 
     if report["problem_rows"]:
@@ -417,8 +458,9 @@ def import_screen(business):
     elif ui.ask_yes_no(f"Save {plural(new_count, 'new transaction')}?", default=True):
         importer.save_import(business["folder"], report)
         print(f"  Saved {plural(new_count, 'transaction')}.")
-        ui.print_wrapped("For now they are all marked 'Uncategorized'. Sorting them into "
-                         "categories is built in Step 5.")
+        if report["uncategorized"]:
+            ui.print_wrapped(f"{plural(report['uncategorized'], 'transaction')} didn't match "
+                             "any rule and can be sorted with option 3 (Review uncategorized).")
     else:
         print("  Not imported. Nothing was saved.")
     ui.pause()
@@ -436,6 +478,8 @@ def print_import_summary(report):
         print(f"  Dates:            {report['first_date']} to {report['last_date']}")
         print(f"  Money in:         {ui.format_money(report['total_in'], cents=True)}")
         print(f"  Money out:        {ui.format_money(report['total_out'], cents=True)}")
+        print(f"  Categorized:      {report['categorized']:,} by your rules, "
+              f"{report['uncategorized']:,} left to review")
     print(f"  Skipped:          {report['skipped']:,}")
     for problem, count in report["problem_counts"].items():
         print(f"    {count:>6,}  {problem}")
@@ -467,6 +511,137 @@ def print_problem_rows(problem_rows):
     hidden = len(problem_rows) - PROBLEM_ROWS_SHOWN
     if hidden > 0:
         print(f"  ...and {plural(hidden, 'more row')} with problems.")
+
+
+# ---------------------------------------------------------------------------
+# Review uncategorized transactions
+# ---------------------------------------------------------------------------
+
+def describe_group_amount(group):
+    """A group's money in and out, e.g. "out $294" or "in $480, out $12"."""
+    parts = []
+    if group["money_in"]:
+        parts.append(f"in {ui.format_money(group['money_in'])}")
+    if group["money_out"]:
+        parts.append(f"out {ui.format_money(group['money_out'])}")
+    return ", ".join(parts)
+
+
+def review_screen(business):
+    """List the Uncategorized transactions in groups, biggest first, and sort the one picked."""
+    template = profile.load_template(business["profile"]["template_id"])
+    while True:
+        transactions = storage.load_transactions(business["folder"])
+        groups = categorizer.group_uncategorized(transactions)
+        ui.print_header("Review uncategorized transactions")
+        if not groups:
+            print("  Every transaction has a category. Nothing to review.")
+            ui.pause()
+            return
+        waiting = sum(len(group["transactions"]) for group in groups)
+        ui.print_wrapped(f"{plural(waiting, 'transaction')} in {plural(len(groups), 'group')} "
+                         "need a category. Similar descriptions are grouped together, biggest "
+                         "amounts first.")
+        print()
+        shown = groups[:GROUPS_SHOWN]
+        for number, group in enumerate(shown, start=1):
+            print(f"  {number:>2}) {group['key'][:30]:<30} "
+                  f"{plural(len(group['transactions']), 'transaction'):<16} "
+                  f"{describe_group_amount(group)}")
+        if len(groups) > GROUPS_SHOWN:
+            print(f"      ...and {plural(len(groups) - GROUPS_SHOWN, 'smaller group')}, "
+                  "shown as you sort these.")
+        print("   0) Back")
+        choice = ui.ask_menu_key([str(number) for number in range(len(shown) + 1)])
+        if choice == "0":
+            return
+        run_safely(review_group_screen, business, template, shown[int(choice) - 1], transactions)
+
+
+def print_transaction_row(transaction):
+    """One transaction on one line: date, description, amount, and who (if known)."""
+    who = f"  {transaction['counterparty'][:14]}" if transaction["counterparty"] else ""
+    print(f"  {transaction['date']}  {transaction['description'][:36]:<36} "
+          f"{ui.format_money(transaction['amount'], cents=True):>12}{who}")
+
+
+def review_group_screen(business, template, group, transactions):
+    """Show one group, ask for its category, and offer to save a rule for the future."""
+    ui.print_header(f"Group: {group['key']}")
+    for transaction in group["transactions"][:GROUP_ROWS_SHOWN]:
+        print_transaction_row(transaction)
+    hidden = len(group["transactions"]) - GROUP_ROWS_SHOWN
+    if hidden > 0:
+        print(f"  ...and {plural(hidden, 'more transaction')}")
+
+    print("\n  Which category fits these transactions?")
+    categories = categorizer.pickable_categories(template)
+    labels = [f"{category['name']} - {TYPE_LABELS[category['type']]}" for category in categories]
+    category = categories[ui.ask_choice("Category (q to cancel)", labels)]["name"]
+
+    print()
+    ui.print_wrapped("A rule remembers this choice: future transactions whose description "
+                     "contains the rule's keyword get this category automatically.")
+    folder = business["folder"]
+    keyword = None
+    if ui.ask_yes_no("Save a rule?", default=True):
+        keyword = ask_rule_keyword(group, transactions)
+    if keyword:
+        count = categorizer.create_rule(folder, keyword, category, template)
+        # If the keyword doesn't match every transaction in the group, set the rest too.
+        count += categorizer.assign_group(folder, group["key"], category, template)
+        print(f"\n  Rule saved. {plural(count, 'transaction')} now in {category}.")
+    else:
+        count = categorizer.assign_group(folder, group["key"], category, template)
+        print(f"\n  {plural(count, 'transaction')} now in {category}. No rule was saved.")
+    ui.pause()
+
+
+def ask_rule_keyword(group, transactions):
+    """
+    Ask for the rule's keyword (suggesting the group's name) and show what it
+    matches. If it reaches beyond this group, or misses part of it, the owner
+    confirms before it's used. Returns the keyword, or None if the owner
+    decides not to save a rule after all.
+    """
+    keyword = group["key"]
+    size = len(group["transactions"])
+    while True:
+        keyword = categorizer.clean_keyword(ui.ask_text("Rule keyword", default=keyword,
+                                                        max_length=100))
+        problem = categorizer.keyword_problem(keyword)
+        if problem:
+            ui.print_wrapped(problem)
+            continue
+        matches = categorizer.matching_transactions(keyword, transactions)
+        waiting = [t for t in matches if t["category"] == categorizer.UNCATEGORIZED]
+        others = [t for t in waiting if categorizer.group_key(t["description"]) != group["key"]]
+        in_group = len(waiting) - len(others)
+        already = len(matches) - len(waiting)
+
+        if in_group == size:
+            text = "the transaction" if size == 1 else f"all {size} transactions"
+            ui.print_wrapped(f"'{keyword}' matches {text} in this group.")
+        else:
+            ui.print_wrapped(f"'{keyword}' matches only {in_group} of the {size} transactions "
+                             "in this group. The others get the category now, but future "
+                             "ones like them won't.")
+        if others:
+            examples = ", ".join(sorted({t["description"] for t in others})[:3])
+            ui.print_wrapped(f"It would also give this category to "
+                             f"{plural(len(others), 'other uncategorized transaction')}, "
+                             f"such as: {examples}.")
+        if already:
+            ui.print_wrapped(f"It also matches {plural(already, 'transaction')} that already "
+                             "have a category. Those won't change, but future imports will "
+                             "use your rule for transactions like them.")
+        if in_group == size and not others and not already:
+            return keyword
+        if ui.ask_yes_no("Use this keyword?", default=False):
+            return keyword
+        if ui.ask_choice("What next?", ["Try a different keyword",
+                                        "Don't save a rule (just categorize this group)"]) == 1:
+            return None
 
 
 # ---------------------------------------------------------------------------

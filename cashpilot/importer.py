@@ -2,8 +2,10 @@
 Importing bank transactions from a CSV file (Feature 2, part 1).
 
 An import has two steps, so the owner can look before anything is saved:
-  1. check_file() reads the CSV and checks every row. It saves nothing. It
-     returns an "import report": what can be imported, what was skipped and why.
+  1. check_file() reads the CSV, checks every row, and sorts the new
+     transactions into categories with the business's rules (categorizer.py).
+     It saves nothing. It returns an "import report": what can be imported,
+     how much was categorized, and what was skipped and why.
   2. save_import() adds the new transactions to the business's
      transactions.csv and records the import in the audit log.
 
@@ -25,8 +27,8 @@ Problems never crash the program:
     already saved, or of an earlier row in the same file, is skipped and
     counted, so importing the same file twice doesn't count anything twice.
 
-Sorting transactions into categories is built in Step 5. Until then, every
-imported transaction is saved with the category "Uncategorized".
+Transactions that no rule matches are saved as "Uncategorized", and the owner
+sorts them on the "Review uncategorized" screen.
 """
 
 import csv
@@ -35,12 +37,12 @@ import math
 import re
 from pathlib import Path
 
-from cashpilot import storage
+from cashpilot import categorizer, storage
+from cashpilot.categorizer import UNCATEGORIZED
 from cashpilot.ui_helpers import parse_date   # same date formats as typed dates
 
 REQUIRED_COLUMNS = ["date", "description", "amount"]
 OPTIONAL_COLUMNS = ["counterparty", "account"]
-UNCATEGORIZED = "Uncategorized"
 
 # Text encodings to try, in order. Most files are UTF-8 ("utf-8-sig" also
 # removes the invisible marker Excel adds at the start). Older Windows
@@ -256,13 +258,17 @@ def check_row(values):
 # The two import steps
 # ---------------------------------------------------------------------------
 
-def check_file(path, existing_transactions):
+def check_file(path, existing_transactions, rules=None):
     """
-    Read a bank CSV and check every row. Saves nothing.
+    Read a bank CSV, check every row, and categorize the new transactions.
+    Saves nothing.
 
     `existing_transactions` are the business's saved transactions, used to
-    skip duplicates. Returns the import report, a dictionary with:
+    skip duplicates. `rules` are the category rules to use, in order (from
+    categorizer.all_rules); with no rules, every transaction stays Uncategorized.
+    Returns the import report, a dictionary with:
       file_name, rows_read, transactions (the new ones, ready to save),
+      categorized and uncategorized (how many of them),
       problem_rows (each with "row", "problems", and original "values"),
       problem_counts ({problem: number of rows}), duplicates, skipped,
       ignored_columns, first_date, last_date, total_in, total_out.
@@ -292,6 +298,7 @@ def check_file(path, existing_transactions):
         else:
             seen.add(duplicate_key(transaction))
             transactions.append(transaction)
+    categorized = categorizer.categorize(transactions, rules or [])
 
     # How many rows had each problem (a row with two problems counts under both).
     counts = {problem: 0 for problem in ROW_PROBLEMS}
@@ -305,6 +312,8 @@ def check_file(path, existing_transactions):
         "file_name": path.name,
         "rows_read": len(data_rows),
         "transactions": transactions,
+        "categorized": categorized,
+        "uncategorized": len(transactions) - categorized,
         "problem_rows": problem_rows,
         "problem_counts": problem_counts,
         "duplicates": duplicates,

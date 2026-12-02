@@ -20,7 +20,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from cashpilot import importer, storage
+from cashpilot import categorizer, importer, storage
 
 # The sample businesses, in the order the menu shows them.
 SAMPLE_SLUGS = ["riverbend_coffee", "nimbus_labs", "brightpath_agency"]
@@ -417,16 +417,17 @@ def load_sample_business(slug, businesses_dir=storage.BUSINESSES_DIR,
 
 def import_sample_transactions(folder, profile, sample_data_dir, businesses_dir):
     """
-    Import the transactions file named in a sample's profile, and return how
-    many transactions were saved.
+    Import the transactions file named in a sample's profile, sorted into
+    categories by its template's rules, and return how many were saved.
 
     The sample files are clean, so a skipped row means the file was changed or
     damaged. Then the half-loaded sample folder is removed and ProfileError
     explains how to fix it: all or nothing.
     """
     path = Path(sample_data_dir) / profile["sample_data_file"]
+    rules = categorizer.all_rules(folder, load_template(profile["template_id"]))
     try:
-        report = importer.check_file(path, [])
+        report = importer.check_file(path, [], rules)
         problem = (f"{report['skipped']} row(s) in the file had problems."
                    if report["skipped"] else None)
     except importer.ImportFileError as error:

@@ -360,3 +360,54 @@ looked like a class, to keep the code easy to explain.
 - **A broad keyword can match more than intended.** For example, "CHECK" also matches "MOBILE
   CHECK DEPOSIT". So the review screen (5b) will show what a keyword matches before the rule is
   saved.
+
+---
+
+## 2026-12-02 - Step 5b: Categorizing on import + Review uncategorized screen
+
+**What I asked the coding agent to do:** Finish Step 5. Imports and sample businesses should be
+categorized automatically, and the owner should be able to sort whatever is left on the "Review
+uncategorized" screen and save rules for the future.
+
+**What was built:**
+- **Importing** now runs the business's own rules and the template's rules before the owner
+  saves. The summary says how many were categorized and how many are left to review.
+- **Loading a sample** categorizes it the same way. Riverbend has 6 planted transactions left to
+  review; Nimbus and Brightpath have none.
+- **Opening a business** re-runs the rules on any transactions still marked Uncategorized, so
+  data imported in Step 4 is categorized automatically. The header now shows "(N
+  uncategorized)".
+- **Review uncategorized (menu 3):**
+  - Similar transactions are grouped, biggest amounts first.
+  - The owner picks a group and a category. Each category's type is explained in plain words,
+    such as "cost of goods sold".
+  - Then they choose whether to save a rule. The suggested keyword is the group's name, such as
+    "AMZN MKTP".
+  - Every change appears in the activity history ("Rule created" or "Categorized").
+- 2 new importer tests (one shows a saved rule being used on the next import), for 150 in total.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:** The agent ran scripted sessions in a scratch copy:
+- saving a rule for the 3 AMZN payments
+- trying the keyword "CHECK" (the screen warned that it would also catch "MOBILE CHECK DEPOSIT")
+- trying "PAYMENT" (the screen warned that it matches 6 loan payments that already have a
+  category)
+- categorizing without a rule, and importing a new file after saving a rule
+- opening a business whose transactions were all Uncategorized, an empty review screen, and a
+  hand-damaged `rules.json`
+
+There were no crashes. It fixed two things it noticed:
+- After declining a broad keyword, the only way out was to cancel the whole group. Now the owner
+  can try another keyword or skip the rule.
+- A message said "1 transaction ... sort them". It was reworded.
+
+**Decisions made and why:**
+- **Categorize before saving.** The import summary shows how much was categorized, so the owner
+  knows right away whether there's anything to review.
+- **No questions when the rule is safe.** When the keyword matches exactly this group, the rule
+  is saved without an extra question. The owner is asked only when a rule would reach beyond the
+  group, which is when it could cause a mistake (Brain Fry: fewer, more meaningful decisions).
+- **Plain-English type labels.** The owner doesn't need to know what "COGS" means to pick the
+  right category.
+- **Re-running rules on open,** so no one has to remember a "re-categorize" step.

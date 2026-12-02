@@ -1,7 +1,8 @@
 """
 Tests for cashpilot/importer.py: reading bank CSV files, checking every row,
-skipping duplicates, and saving. Also checks that loading a sample business
-imports every one of its transactions.
+skipping duplicates, categorizing with the business's rules, and saving. Also
+checks that loading a sample business imports and categorizes every one of
+its transactions.
 
 The expected results for sample_data/malformed_transactions.csv come from
 sample_data/PLANTED_ISSUES.md (section 4). Small test files are written into
@@ -15,12 +16,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from cashpilot import importer, storage
+from cashpilot import categorizer, importer, storage
 from cashpilot import profile as prof
 
 MALFORMED_FILE = storage.SAMPLE_DATA_DIR / "malformed_transactions.csv"
 EXPECTED_TOTALS_FILE = storage.SAMPLE_DATA_DIR / "expected_totals.json"
 HEADER = "date,description,amount,counterparty\n"
+
+# Rows no template rule matches (Riverbend's planted rows, see PLANTED_ISSUES.md).
+EXPECTED_UNCATEGORIZED = {"riverbend_coffee": 6, "nimbus_labs": 0, "brightpath_agency": 0}
 
 
 class ImporterTestCase(unittest.TestCase):
@@ -39,9 +43,9 @@ class ImporterTestCase(unittest.TestCase):
         path.write_bytes(text.encode("utf-8"))
         return path
 
-    def check_text(self, text, existing=()):
+    def check_text(self, text, existing=(), rules=None):
         """Check CSV text as if it were a bank file. Returns the import report."""
-        return importer.check_file(self.write_file(text), list(existing))
+        return importer.check_file(self.write_file(text), list(existing), rules)
 
 
 class TestSmallHelpers(unittest.TestCase):
@@ -119,7 +123,16 @@ class TestMalformedSampleFile(unittest.TestCase):
         payroll = self.report["transactions"][-1]
         self.assertEqual(payroll["counterparty"], "Gusto")
         self.assertEqual(payroll["account"], "")          # the file has no account column
+        # No rules were given, so nothing is categorized.
         self.assertEqual({t["category"] for t in self.report["transactions"]}, {"Uncategorized"})
+        self.assertEqual((self.report["categorized"], self.report["uncategorized"]), (0, 5))
+
+    def test_rules_categorize_the_new_transactions(self):
+        rules = prof.load_template("coffee_shop")["rules"]
+        report = importer.check_file(MALFORMED_FILE, [], rules)
+        self.assertEqual([t["category"] for t in report["transactions"]],
+                         ["Card Sales", "Cash Deposits", "Coffee Beans", "Rent", "Payroll"])
+        self.assertEqual((report["categorized"], report["uncategorized"]), (5, 0))
 
 
 class TestFileProblems(ImporterTestCase):
@@ -255,6 +268,20 @@ class TestDuplicatesAndSaving(ImporterTestCase):
         self.assertEqual(storage.load_transactions(self.folder), report["transactions"])
 
 
+class TestImportWithOwnRules(ImporterTestCase):
+
+    def test_saved_rule_is_used_on_the_next_import(self):
+        template = prof.load_template("coffee_shop")
+        categorizer.create_rule(self.folder, "VENMO", "Marketing", template)
+        report = self.check_text(HEADER + "2026-12-03,VENMO PAYMENT 555,-40,\n"
+                                          "2026-12-04,SYSCO FOODS,-200,\n"
+                                          "2026-12-05,MYSTERY SHOP,-5,\n",
+                                 rules=categorizer.all_rules(self.folder, template))
+        self.assertEqual([t["category"] for t in report["transactions"]],
+                         ["Marketing", "Ingredients & Supplies", "Uncategorized"])
+        self.assertEqual((report["categorized"], report["uncategorized"]), (2, 1))
+
+
 class TestSampleBusinesses(ImporterTestCase):
     """Loading a sample business imports its whole transactions file."""
 
@@ -276,6 +303,9 @@ class TestSampleBusinesses(ImporterTestCase):
                 # Opening cash plus every transaction gives the generator's ending cash.
                 opening_cash = prof.load_profile(folder)["opening_cash"]
                 self.assertAlmostEqual(opening_cash + sum(amounts), expected["ending_cash"], 2)
+
+                left = [t for t in transactions if t["category"] == categorizer.UNCATEGORIZED]
+                self.assertEqual(len(left), EXPECTED_UNCATEGORIZED[slug])
 
                 log = storage.read_audit_log(folder)
                 self.assertEqual(len(log), 1)
