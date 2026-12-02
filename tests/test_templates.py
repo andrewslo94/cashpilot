@@ -9,9 +9,13 @@ Run all tests with:   python -m unittest discover tests
 """
 
 import json
-import re
 import unittest
 from pathlib import Path
+
+# The category types and the keyword matching rule come from the categorizer,
+# so these tests check the templates against exactly what the app uses.
+# (test_sample_data.py also imports keyword_matches from this file.)
+from cashpilot.categorizer import CATEGORY_TYPES, keyword_matches
 
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 
@@ -25,15 +29,6 @@ EXPECTED_TEMPLATES = [
 REQUIRED_KEYS = [
     "template_id", "name", "description", "default_targets",
     "categories", "rules", "kpis",
-]
-
-# Every category type CashPilot understands: spec Feature 2, plus "financing"
-# from CLAUDE.md section 15.1. When the categorizer is built (Step 5), this
-# list moves into the cashpilot package and this test will import it from there.
-CATEGORY_TYPES = [
-    "revenue", "cogs", "operating_expense", "payroll", "debt_service",
-    "capital_expenditure", "owner_draw", "tax", "transfer", "financing",
-    "uncategorized",
 ]
 
 # KPI kinds that statements.py (Step 6) and forecast.py (Step 7) will calculate.
@@ -53,18 +48,6 @@ def load_template(template_id):
     path = TEMPLATES_DIR / f"{template_id}.json"
     with open(path, encoding="utf-8") as file:
         return json.load(file)
-
-
-def keyword_matches(keyword, text):
-    """
-    Return True if the keyword appears in the text at the start of a word,
-    ignoring upper/lower case. This is the same matching rule the
-    categorizer will use (CLAUDE.md section 15.1).
-
-    Example: "RENT" matches "RENT" and "RENTAL" but not "PARENT" or "CURRENT".
-    """
-    pattern = r"\b" + re.escape(keyword)
-    return re.search(pattern, text, flags=re.IGNORECASE) is not None
 
 
 class TestTemplates(unittest.TestCase):

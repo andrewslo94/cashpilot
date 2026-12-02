@@ -2,8 +2,8 @@
 Storage: where CashPilot keeps its files, and how it reads and writes them.
 
 Each business has its own folder, businesses/<slug>/ (spec section 7). It
-holds profile.json, budget.json, transactions.csv, audit_log.csv, and, as later
-steps are built, rules, decisions, scenarios, flag reviews, and reports.
+holds profile.json, budget.json, transactions.csv, rules.json, audit_log.csv,
+and, as later steps are built, decisions, scenarios, flag reviews, and reports.
 
 This module only handles files. It never asks the user anything or prints
 anything, so it can be tested on its own.
@@ -31,6 +31,7 @@ BUSINESSES_DIR = PROJECT_ROOT / "businesses"
 PROFILE_FILE = "profile.json"
 BUDGET_FILE = "budget.json"
 TRANSACTIONS_FILE = "transactions.csv"
+RULES_FILE = "rules.json"
 AUDIT_LOG_FILE = "audit_log.csv"
 REPORTS_FOLDER = "reports"
 
@@ -38,11 +39,12 @@ REPORTS_FOLDER = "reports"
 TRANSACTION_COLUMNS = ["date", "description", "amount", "counterparty", "account", "category"]
 
 # The audit log's columns, and every action it may record (spec section 4,
-# plus "business_created").
+# plus "business_created" and "category_assigned").
 AUDIT_COLUMNS = ["timestamp", "action", "details"]
 AUDIT_ACTIONS = [
-    "business_created", "import", "rule_created", "budget_saved", "flag_reviewed",
-    "decision_saved", "scenario_saved", "report_generated", "settings_changed",
+    "business_created", "import", "rule_created", "category_assigned", "budget_saved",
+    "flag_reviewed", "decision_saved", "scenario_saved", "report_generated",
+    "settings_changed",
 ]
 
 

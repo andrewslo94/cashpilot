@@ -311,3 +311,52 @@ There were no crashes or error dumps. It improved three things:
   Everywhere else money is shown in whole dollars.
 - **This step changed 6 files instead of about 5.** The extra one is 3 small tests in
   `tests/test_storage.py`, so storage's new functions are tested in storage's own test file.
+
+---
+
+## 2026-12-02 - Step 5a: Categorizer (the rules engine)
+
+**What I asked the coding agent to do:** Start Step 5, which sorts transactions into categories.
+Step 5 needed more files than the per-step limit, so it was split like Step 3: 5a is the logic
+and its tests, and 5b connects it to importing and builds the "Review uncategorized" screen.
+
+**What was built:**
+- `cashpilot/categorizer.py`:
+  - **Keyword rules.** "SYSCO" means "Ingredients & Supplies". Keywords match at the start of
+    a word, ignoring capitals, so "RENT" matches "RENTAL" but not "PARENT".
+  - **Rule order.** The business's own rules (saved in `rules.json`) are checked first, newest
+    first, then the template's. The first match wins.
+  - **Grouping.** Uncategorized transactions with similar descriptions are grouped together
+    (for example, three "AMZN MKTP US*..." payments), with the biggest dollar amounts first.
+  - **Two ways to fix a group:** give it a category once, or save a rule so future imports
+    are categorized automatically.
+  - **Re-running the rules** on transactions that are still Uncategorized, such as the ones
+    imported in Step 4.
+- `cashpilot/storage.py`:
+  - knows the `rules.json` file
+  - has a new audit action, `category_assigned`, so every category change is recorded
+- `tests/test_templates.py` now uses the app's own keyword-matching function instead of a copy.
+- `tests/test_categorizer.py`: 23 new tests, for 148 in total.
+  - The rules are run on all three sample files, and every category's total matches the
+    generator's answer key. Only Riverbend's 6 planted rows are left Uncategorized.
+  - Riverbend's 6 rows form 4 groups, and the three AMZN rows are in one group.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:** All the new tests passed on the first run. The agent timed
+categorizing Riverbend's 1,315 transactions at 0.06 seconds. It also renamed one helper that
+looked like a class, to keep the code easy to explain.
+
+**Decisions made and why:**
+- **Newest rule first.** A rule the owner just made always takes effect, instead of being
+  blocked by an older, broader rule.
+- **Rules never overwrite a category that's already set.** They only fill in Uncategorized
+  transactions, so a choice the owner made is never silently changed.
+- **Grouping stops before reference numbers** like "*2K41L0" or "1047", which change every
+  time, so repeat payments to the same vendor appear together and are reviewed once instead of
+  one by one (Brain Fry principle).
+- **Every category change is recorded** in the activity history, not only rule creation.
+  Changing categories changes the P&L, so it's an internal-control issue.
+- **A broad keyword can match more than intended.** For example, "CHECK" also matches "MOBILE
+  CHECK DEPOSIT". So the review screen (5b) will show what a keyword matches before the rule is
+  saved.
