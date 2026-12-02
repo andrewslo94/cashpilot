@@ -16,7 +16,7 @@ import sys
 import traceback
 from datetime import date, datetime
 
-from cashpilot import categorizer, importer, profile, statements, storage
+from cashpilot import categorizer, forecast, importer, profile, statements, storage
 from cashpilot import ui_helpers as ui
 from cashpilot.categorizer import RuleError
 from cashpilot.importer import ImportFileError
@@ -65,7 +65,7 @@ MAIN_MENU = [
     ("2", "Import transactions", None),
     ("3", "Review uncategorized transactions", None),
     ("4", "Budget & performance (P&L, budget vs actual)", None),
-    ("5", "Cash forecast & runway", 7),
+    ("5", "Cash forecast & runway", None),
     ("6", "Risk & controls check", 8),
     ("7", "Decision lab (capital allocation & funding)", 9),
     ("8", "What-if stress test", 10),
@@ -140,6 +140,9 @@ PROBLEM_ROWS_SHOWN = 25     # rows with problems listed after an import (the res
 GROUPS_SHOWN = 20           # uncategorized groups listed at once, biggest first
 GROUP_ROWS_SHOWN = 10       # transactions shown when one group is opened
 TREND_MONTHS = 12           # months shown on the trend screen
+
+# Plain-text markers for how serious something is (Windows-safe; CLAUDE.md 15.1 #7).
+LEVEL_MARKERS = {"critical": "[CRITICAL]", "warning": "[WARNING]", "ok": "[OK]"}
 PL_LABEL_WIDTH = 30         # width of the label column in the P&L table
 ERROR_LOG = storage.BUSINESSES_DIR / "error_log.txt"
 
@@ -446,6 +449,8 @@ def run_main_menu(business):
             run_safely(review_screen, business)
         elif choice == "4":
             run_safely(performance_screen, business)
+        elif choice == "5":
+            run_safely(forecast_screen, business)
         elif choice == "10":
             run_safely(activity_history_screen, business)
         elif choice == "11":
@@ -967,12 +972,16 @@ def targets_screen(business, data, month):
               f"target {ui.format_pct(row['target_pct'])}: {result}")
 
     print(f"\n  Industry KPIs ({data['template']['name']})\n")
+    position = forecast.cash_position(business["profile"], data["transactions"], data["types"],
+                                      data["settings"], month)
     for kpi in statements.kpis(data["transactions"], data["types"], data["template"], month,
-                               data["settings"]):
+                               data["settings"], position):
         if kpi["value"] is None:
             value_text = "N/A"
         elif kpi["unit"] == "$":
             value_text = ui.format_money(kpi["value"])
+        elif kpi["unit"] == "months":
+            value_text = f"{kpi['value']:.1f} months"
         else:
             value_text = ui.format_pct(kpi["value"])
         ui.print_wrapped(f"{kpi['label']}: {value_text}")
@@ -1020,6 +1029,96 @@ def trend_screen(business, data, month):
     ui.print_wrapped("Expenses = cost of goods sold + operating expenses + loan payments. "
                      "Equipment purchases and owner draws aren't included.")
     ui.pause()
+
+
+# ---------------------------------------------------------------------------
+# Cash forecast & runway
+# ---------------------------------------------------------------------------
+
+def forecast_screen(business):
+    """The key cash numbers and the assumptions first; the month-by-month table on request."""
+    data = load_money_data(business)
+    settings = data["settings"]
+    ui.print_header(f"Cash forecast & runway - {business['profile']['business_name']}")
+    result = forecast.build_forecast(business["profile"], data["transactions"], data["types"],
+                                     settings)
+    if result is None:
+        ui.print_wrapped("CashPilot needs at least one full month of transactions to make a "
+                         "forecast. Import more data first (option 2 on the main menu).")
+        ui.pause()
+        return
+    if result["limited_data"]:
+        complete = len(statements.complete_months(data["transactions"]))
+        ui.print_wrapped(f"[WARNING] Limited data: only {plural(complete, 'complete month')}, so "
+                         "this forecast is less reliable.")
+        print()
+    print_cash_summary(result, settings)
+    print("\n  Assumptions:")
+    for line in result["assumptions"]:
+        ui.print_wrapped(line, indent="      ", first_indent="    - ")
+    print()
+    if ui.ask_yes_no(f"Show the month-by-month projection ({len(result['months'])} months)?",
+                     default=False):
+        print_projection(result)
+    ui.pause()
+
+
+def print_cash_summary(result, settings):
+    """Current cash, burn, runway, the cushion check, and where cash ends up."""
+    lookback = result["lookback"]
+    period = f"{statements.month_label(lookback[0])} to {statements.month_label(lookback[-1])}"
+    print(f"  Current cash:            {ui.format_money(result['start_cash'])}")
+    print(f"  Average net cash flow:   {signed_money(result['average_net_cash_flow'])} a month "
+          f"({period})")
+    if result["burn_rate"] > 0:
+        level = forecast.runway_level(result, settings)
+        limit = {"critical": settings["runway_critical_months"],
+                 "warning": settings["runway_warning_months"]}.get(level)
+        why = f" (below your {limit:g}-month {level} level)" if limit is not None else ""
+        print(f"  Burn rate:               {ui.format_money(result['burn_rate'])} a month")
+        print(f"  Runway:                  {result['runway_months']:.1f} months "
+              f"{LEVEL_MARKERS[level]}{why}")
+    else:
+        print("  Runway:                  [OK] Cash-flow positive: no runway limit at the "
+              "current pace")
+    print(f"  Cash cushion:            {ui.format_money(result['cushion'])} "
+          f"({settings['min_cash_cushion_months']:g} months of operating costs)")
+
+    breach = result["cushion_breach"]
+    if breach is None:
+        cushion_text = (f"[OK] Projected cash stays above your cushion for the next "
+                        f"{len(result['months'])} months.")
+    else:
+        cushion_text = (f"{LEVEL_MARKERS[forecast.cushion_level(result)]} Projected cash falls "
+                        f"below your cushion in {statements.month_label(breach['month'])} "
+                        f"({plural(breach['number'], 'month')} from now).")
+        if result["below_cushion_now"]:
+            cushion_text += " Cash is already below the cushion now."
+    ui.print_wrapped(cushion_text)
+    zero = result["zero_cash"]
+    if zero is not None:
+        ui.print_wrapped(f"[CRITICAL] At this pace, cash would run out (go below $0) in "
+                         f"{statements.month_label(zero['month'])} "
+                         f"({plural(zero['number'], 'month')} from now).")
+    last = result["months"][-1]
+    print(f"  Projected cash in {statements.month_label(last['month'])}: "
+          f"{ui.format_money(last['ending_cash'])}")
+
+
+def print_projection(result):
+    """The month-by-month projection, marking months below the cushion or below $0."""
+    print()
+    print(f"  {'Month':<10}{'Cash in':>12}{'Cash out':>12}{'Net':>12}{'Ending cash':>14}")
+    for row in result["months"]:
+        if row["ending_cash"] < 0:
+            note = "  below $0"
+        elif row["ending_cash"] < result["cushion"]:
+            note = "  below cushion"
+        else:
+            note = ""
+        print(f"  {statements.month_label(row['month']):<10}"
+              f"{ui.format_money(row['cash_in']):>12}{ui.format_money(row['cash_out']):>12}"
+              f"{signed_money(row['net']):>12}{ui.format_money(row['ending_cash']):>14}{note}")
 
 
 # ---------------------------------------------------------------------------

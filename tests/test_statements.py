@@ -415,8 +415,9 @@ class TestSampleBusinesses(unittest.TestCase):
         results = st.kpis(nimbus["transactions"], nimbus["types"], nimbus["template"],
                           "2026-11", nimbus["settings"])
         burn, runway, growth, cloud = results
-        self.assertIsNone(burn["value"])                  # built in Step 7
-        self.assertIn("Step 7", runway["note"])
+        # Without a cash position (from forecast.py), burn and runway point to the forecast.
+        self.assertIsNone(burn["value"])
+        self.assertIn("cash forecast", runway["note"])
         self.assertEqual(round(growth["value"], 1), 12.6)
         self.assertAlmostEqual(cloud["value"], 10863.62 / 31081.10 * 100, places=2)
 

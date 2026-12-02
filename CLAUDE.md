@@ -572,9 +572,11 @@ Submit as PDF or Word.
 - **Step 5b — Categorizing on import + Review uncategorized screen:** done 2026-12-02.
 - Step 6 is split (file limit): **6a** = logic layer (`statements.py`, `tests/test_statements.py`, `tests/fixtures/small_cafe/transactions.csv`); **6b** = interface.
 - **Step 6a — Statements logic (P&L, budgets, targets, trend, KPIs, current cash):** done 2026-12-02.
-- **Step 6b — Budget & performance screens, Settings → Budget, current cash in header:** built 2026-12-02, waiting for my test confirmation. **Next: Step 7 — Cash forecast & runway (+ tests)** in `forecast.py`, plus the menu 5 screen. Step 7 must also:
-  - calculate the `monthly_burn` and `runway_months` KPIs; `statements.kpis` currently says "Shown on the cash forecast screen, which is built in Step 7"
-  - confirm the "about" numbers in PLANTED_ISSUES.md: Nimbus runway 5.0 months and the month of its cushion breach; Riverbend runway about 65 months; the Riverbend and Brightpath cushions
+- **Step 6b — Budget & performance screens, Settings → Budget, current cash in header:** done 2026-12-02.
+- **Step 7 — Cash forecast & runway:** built 2026-12-02 (6 files: `forecast.py`, `tests/test_forecast.py`, `statements.py`, `tests/test_statements.py`, `main.py`, `PLANTED_ISSUES.md`), waiting for my test confirmation. **Next: Step 8 — Risk & controls + flag reviews + "3 things to know" dashboard (+ tests)** in `risk.py` and `insights.py`, plus menus 1 and 6 and the header's one-line status. Probably split into 8a (logic) and 8b (screens). Step 8 should:
+  - reuse `forecast.runway_level` and `forecast.cushion_level`
+  - add DSCR (§6.5)
+  - save flag decisions in `flag_reviews.json`
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -638,3 +640,15 @@ Submit as PDF or Word.
       - "Change one category": entering 0 removes that budget.
       - "Adjust by %" takes one % for revenue and one for spending, with a preview before saving.
       - Every save is logged as `budget_saved`.
+24. **Cash forecast (Step 7):**
+    - **Runway** uses the actual average net cash flow over the lookback: all money in and out except transfers and financing, so it includes capex and uncategorized.
+    - **The 12-month projection** repeats the average month:
+      - revenue grows by `monthly_growth_rate`
+      - every other repeating category stays at its average: COGS, operating expenses, payroll, tax, owner draws and uncategorized
+      - capex, transfers and financing aren't projected
+      - loan payments come from the profile's loans and stop when each is paid off; with no loans, the past average loan payment continues, and the assumptions say so
+      - it starts from current cash, in the month after the latest complete month
+    - **Cushion breach** = the first projected month ending below the cushion. **Runs out** = the first month below $0. `forecast.cushion_level` returns critical when the breach is within 2 months, otherwise warning. `forecast.runway_level` applies the §6.6 runway thresholds.
+    - **Data needed:** "Limited data" shows with fewer than 3 complete months. With no complete month there's no forecast, and the screen says so.
+    - **Burn and runway KPIs:** `statements.kpis(..., cash_position)` takes `forecast.cash_position`, worked out as of the end of the chosen month. Cash isn't known for months before the opening cash date.
+    - **Forecast screen (menu 5):** shows the summary and the assumptions every time; the month-by-month table is shown on request, with months marked "below cushion" or "below $0".

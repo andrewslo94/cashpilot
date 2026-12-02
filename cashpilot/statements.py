@@ -473,11 +473,16 @@ def top_customer_share(transactions, types, months):
     return top, customers[top] / total_revenue * 100
 
 
-def kpis(transactions, types, template, month, settings):
+def kpis(transactions, types, template, month, settings, cash_position=None):
     """
     The template's industry KPIs for one month. Returns a list of dictionaries
     with label, description, value (None if it can't be calculated), unit
-    ("$" or "%"), and note (explains the result or why it's missing).
+    ("$", "%", or "months"), and note (explains the result or why it's missing).
+
+    The burn rate and runway KPIs need cash and a forecast, which this module
+    doesn't calculate. The caller passes them in as `cash_position` (from
+    forecast.cash_position); without it, those two KPIs just point to the
+    cash forecast screen.
     """
     pl = monthly_pl(transactions, types, month)
     revenue = pl["revenue"]
@@ -509,7 +514,31 @@ def kpis(transactions, types, template, month, settings):
             note = (f"{name}, {month_label(lookback[0])} to {month_label(lookback[-1])}"
                     if name else "Needs customer names (the counterparty column) in your data.")
         elif kind in ("monthly_burn", "runway_months"):
-            note = "Shown on the cash forecast screen, which is built in Step 7."
+            value, unit, note = cash_kpi(kind, cash_position)
         results.append({"label": kpi["label"], "description": kpi["description"],
                         "value": value, "unit": unit, "note": note})
     return results
+
+
+def cash_kpi(kind, cash_position):
+    """
+    (value, unit, note) for the burn rate or runway KPI, from a cash position
+    worked out by forecast.cash_position (None if there isn't one).
+    """
+    if cash_position is None:
+        return None, "$", "See the cash forecast (option 5 on the main menu)."
+    months = cash_position["months"]
+    period = f"{month_label(months[0])} to {month_label(months[-1])}"
+    burn = cash_position["burn_rate"]
+    if kind == "monthly_burn":
+        if burn == 0:
+            return 0.0, "$", (f"Cash-flow positive: on average more money came in than went "
+                              f"out ({period}).")
+        return burn, "$", f"Average for {period}, not counting investment or loan money received."
+    if cash_position["cash"] is None:
+        return None, "months", ("Your cash at that time isn't known (it's before your opening "
+                                "balance date).")
+    if burn == 0:
+        return None, "months", "Cash-flow positive: no runway limit at the current pace."
+    return (cash_position["runway_months"], "months",
+            f"${cash_position['cash']:,.0f} cash / ${burn:,.0f} burn a month")

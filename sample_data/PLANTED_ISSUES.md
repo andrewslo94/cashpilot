@@ -9,8 +9,9 @@ CashPilot is expected to raise for each one. It also lists the healthy results t
 **not** be flagged, so we can check that CashPilot doesn't raise false alarms.
 
 - `tests/test_sample_data.py` checks that every planted issue below is really in the data.
-- Later steps add tests that check CashPilot raises the expected flags: risk checks in Step 8,
-  forecast in Step 7, stress tests in Step 10.
+- `tests/test_statements.py` (Step 6) and `tests/test_forecast.py` (Step 7) check that CashPilot
+  calculates the numbers below. Later steps add tests for the flags: risk checks in Step 8 and
+  stress tests in Step 10.
 
 **How to read the numbers**
 - The "latest month" is **November 2026**. All sample data ends on 2026-11-30.
@@ -54,8 +55,8 @@ CashPilot is expected to raise for each one. It also lists the healthy results t
 
 | Check | Value | Why no flag |
 |---|---|---|
-| Runway | Average net cash flow (Sep-Nov) -$2,382.12/month, so runway is about 65 months | Above the 6-month warning level |
-| Cash cushion | Cushion about 2 x $45,536.12 = $91,072.24; cash $154,838.12 | Cash stays above the cushion. Exact forecast confirmed in Step 7. |
+| Runway | Average net cash flow (Sep-Nov) -$2,382.12/month, so runway is **65.0 months** (confirmed in Step 7) | Above the 6-month warning level |
+| Cash cushion | Cushion 2 x $45,536.12 = $91,072.24; cash $154,838.12; projected cash in Nov 2027 $151,252.72 | Cash stays above the cushion in all 12 forecast months (confirmed in Step 7). The projection leaves out September's one-time $6,250 equipment purchase, so it falls more slowly (about $299/month) than the burn rate. |
 | Customer concentration | Top named customer DoorDash = 4.9% of revenue | Below 25%. Card deposits have no counterparty because they combine many walk-in customers. |
 | Vendor concentration | Top vendor Sysco = 34.3% of COGS | Below 40% |
 | Debt coverage (DSCR) | About 4.2 | Above 1.25 |
@@ -85,7 +86,7 @@ CashPilot is expected to raise for each one. It also lists the healthy results t
 | Check | Result | Flag |
 |---|---|---|
 | Spending spike | Cloud Hosting Nov $10,863.62 vs Aug-Oct average $7,429.43 (146%) | **Spending spike**: warning |
-| Cash cushion | Cushion about 2 x $90,325.74 = $180,651.48; at the current burn, cash falls below it in about 2-3 months | **Cash cushion breach**: warning or critical. Exact month confirmed in Step 7. |
+| Cash cushion | Cushion 2 x $90,325.74 = $180,651.48. Projected cash falls below it in **Feb 2027** (month 3 of the forecast, $127,223.42) and below $0 in **May 2027** (confirmed in Step 7) | **Cash cushion breach**: warning (month 3 is outside the 2-month critical window) |
 | Gross margin | Nov **60.3%** vs target 75% | **Gross margin below target**: warning |
 | Net margin | Nov **-198.7%** | **Net margin below target**: warning (negative) |
 | Vendor concentration | AWS = 74.0% of COGS | **Vendor concentration**: info |
@@ -120,7 +121,7 @@ should fail the debt-coverage criteria. Equity means 11.1% dilution ($250,000 / 
 | Check | Value |
 |---|---|
 | Cash flow | Positive: average +$7,723.13/month (Sep-Nov), so no runway limit |
-| Cash cushion | About 2 x $48,010.21 = $96,020.41; cash $170,739.86 |
+| Cash cushion | 2 x $48,010.21 = $96,020.41; cash $170,739.86; projected cash stays above it (confirmed in Step 7) |
 | Margins (Nov) | Gross 83.3% (target 50%); net 27.0% (target 15%) |
 | Budget | No category over budget; Client Revenue $62,050.00 vs $58,000 (+7.0%) |
 | Spikes | None |

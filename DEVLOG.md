@@ -515,3 +515,62 @@ repairs, 44.8% for Lumen). It fixed:
 - **Previews before saving.** Replacing or adjusting a budget always shows old and new side by
   side first, because it changes every month's comparison.
 - **Plain-text markers** ([OK], [X], [WARNING]) so the screens work on Windows terminals too.
+
+---
+
+## 2026-12-02 - Step 7: Cash forecast & runway
+
+**What I asked the coding agent to do:** Build Feature 4: a 12-month cash forecast, burn rate,
+runway, the cash cushion check, and the assumptions behind it. Also fill in the burn and runway
+KPIs, and confirm the "about" numbers in `PLANTED_ISSUES.md`.
+
+**What was built:**
+- `cashpilot/forecast.py`:
+  - **Burn rate and runway** from the actual average net cash flow of the last 3 complete
+    months.
+  - **12-month projection** that repeats the "average month". Revenue can grow by the growth
+    setting. Loan payments come from the profile and stop when each loan is paid off.
+    One-time equipment purchases and investment money aren't projected.
+  - **Cash cushion check:** the first month cash would fall below the cushion, and the month it
+    would run out.
+  - **Assumptions in plain English,** returned with every forecast.
+- **Cash forecast & runway (menu 5)** in `main.py`:
+  - shows current cash, burn rate, runway (with [OK]/[WARNING]/[CRITICAL] against your
+    thresholds), the cushion check, and the assumptions every time
+  - shows the month-by-month table if you ask for it
+- The SaaS template's **burn rate and runway KPIs** now show real numbers.
+- `PLANTED_ISSUES.md` now has the exact numbers:
+  - Nimbus: runway 5.0 months; cash drops below its cushion in Feb 2027 and runs out in May 2027
+  - Riverbend: runway 65.0 months, and cash stays above its cushion
+  - Brightpath: cash-flow positive
+- `tests/test_forecast.py`: 20 new tests, for 199 in total. A hand-calculated example is
+  written out at the top of the file. The tests cover loans that get paid off, revenue growth,
+  a business already below its cushion, running out of cash, limited data, and all three
+  samples.
+- This step changed 6 files instead of about 5. The extra two are small: one KPI test in
+  `tests/test_statements.py`, and the confirmed numbers in `PLANTED_ISSUES.md`.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:** All 20 new tests passed on the first run. The agent ran the forecast
+screen in a scratch copy:
+- for all three samples, matching the answer key
+- for a business with no complete month, which shows a clear message
+- the KPI screen for Nimbus
+
+No fixes were needed.
+
+**Decisions made and why:**
+- **Two calculations, explained on screen.**
+  - The spec defines **runway** from actual past cash flow, which includes one-time purchases.
+  - The **projection** leaves one-time equipment purchases out, so one big purchase isn't
+    repeated 12 times.
+  - That's why Riverbend burns $2,382/month but its projected cash falls only about $299/month.
+    The assumptions list says this in plain English.
+- **The assumptions are always shown,** not hidden behind an option, because the spec says every
+  forecast must state them.
+- **Summary first.** The screen leads with a few key lines and markers. The 12-row table is
+  shown only if the owner asks for it (Brain Fry principle).
+- **KPI screen passes cash data in.** `statements.kpis` doesn't calculate the forecast itself;
+  the screen passes the cash position in. This keeps the two modules from depending on each
+  other.
