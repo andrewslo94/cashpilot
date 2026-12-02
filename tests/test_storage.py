@@ -1,5 +1,6 @@
 """
-Tests for cashpilot/storage.py: JSON files, business folders, and the audit log.
+Tests for cashpilot/storage.py: JSON files, business folders, saved
+transactions, and the audit log.
 
 Every test works inside a temporary folder that is deleted afterwards, so the
 real businesses/ folder is never touched.
@@ -94,6 +95,40 @@ class TestBusinessFolders(StorageTestCase):
         with self.assertRaises(storage.StorageError):
             storage.delete_business_folder(outside, businesses_dir)
         self.assertTrue(outside.exists())
+
+
+class TestTransactionsFile(StorageTestCase):
+
+    def make_transactions(self):
+        return [
+            {"date": "2026-11-02", "description": "SQUARE DEPOSIT", "amount": 1523.4,
+             "counterparty": "", "account": "Checking", "category": "Uncategorized"},
+            {"date": "2026-11-13", "description": "GUSTO PAYROLL", "amount": -8150.25,
+             "counterparty": "Gusto, Inc.", "account": "Checking", "category": "Uncategorized"},
+        ]
+
+    def test_save_then_load_gives_back_the_same_transactions(self):
+        transactions = self.make_transactions()
+        storage.save_transactions(self.tmp, transactions)
+        self.assertEqual(storage.load_transactions(self.tmp), transactions)
+        self.assertFalse((self.tmp / "transactions.csv.tmp").exists())
+        text = (self.tmp / "transactions.csv").read_text(encoding="utf-8")
+        self.assertIn("2026-11-02,SQUARE DEPOSIT,1523.40,", text)     # amounts keep 2 decimals
+        self.assertIn('"Gusto, Inc."', text)                          # commas are quoted safely
+
+    def test_no_file_yet_returns_empty_list(self):
+        self.assertEqual(storage.load_transactions(self.tmp), [])
+
+    def test_damaged_file_raises_a_friendly_error(self):
+        header = ",".join(storage.TRANSACTION_COLUMNS) + "\n"
+        for text, message in ((header + "2026-11-02,RENT,lots,,,Uncategorized\n", "row 2"),
+                              (header + "Nov 2,RENT,-100,,,Uncategorized\n", "row 2"),
+                              ("date,description\n2026-11-02,RENT\n", "no amount, counterparty")):
+            with self.subTest(text=text):
+                (self.tmp / "transactions.csv").write_text(text, encoding="utf-8")
+                with self.assertRaises(storage.StorageError) as context:
+                    storage.load_transactions(self.tmp)
+                self.assertIn(message, str(context.exception))
 
 
 class TestAuditLog(StorageTestCase):

@@ -2,8 +2,8 @@
 Storage: where CashPilot keeps its files, and how it reads and writes them.
 
 Each business has its own folder, businesses/<slug>/ (spec section 7). It
-holds profile.json, budget.json, audit_log.csv, and, as later steps are built,
-transactions, rules, decisions, scenarios, flag reviews, and reports.
+holds profile.json, budget.json, transactions.csv, audit_log.csv, and, as later
+steps are built, rules, decisions, scenarios, flag reviews, and reports.
 
 This module only handles files. It never asks the user anything or prints
 anything, so it can be tested on its own.
@@ -30,8 +30,12 @@ BUSINESSES_DIR = PROJECT_ROOT / "businesses"
 # File names inside each business folder
 PROFILE_FILE = "profile.json"
 BUDGET_FILE = "budget.json"
+TRANSACTIONS_FILE = "transactions.csv"
 AUDIT_LOG_FILE = "audit_log.csv"
 REPORTS_FOLDER = "reports"
+
+# The columns of a business's saved transactions.csv (cleaned by the importer).
+TRANSACTION_COLUMNS = ["date", "description", "amount", "counterparty", "account", "category"]
 
 # The audit log's columns, and every action it may record (spec section 4,
 # plus "business_created").
@@ -154,6 +158,74 @@ def delete_business_folder(folder, businesses_dir=BUSINESSES_DIR):
     if folder.parent != Path(businesses_dir).resolve() or not folder.is_dir():
         raise StorageError("CashPilot only deletes business folders inside the businesses folder.")
     shutil.rmtree(folder)
+
+
+# ---------------------------------------------------------------------------
+# Saved transactions (one CSV file per business)
+# ---------------------------------------------------------------------------
+
+def load_transactions(folder):
+    """
+    Return a business's saved transactions as a list of dictionaries, one per
+    transaction, with the keys in TRANSACTION_COLUMNS. Each amount is a number
+    (positive = money in, negative = money out). Returns [] if none are saved yet.
+
+    Raises StorageError if the file is damaged (for example, after being
+    edited by hand), so later calculations never use bad numbers.
+    """
+    path = Path(folder) / TRANSACTIONS_FILE
+    if not path.exists():
+        return []
+    try:
+        with open(path, encoding="utf-8", newline="") as file:
+            reader = csv.DictReader(file)
+            rows = list(reader)
+            columns = reader.fieldnames or []
+    except (OSError, csv.Error, UnicodeDecodeError) as error:
+        raise StorageError(f"Couldn't read {TRANSACTIONS_FILE}: {error}.") from error
+
+    missing = [column for column in TRANSACTION_COLUMNS if column not in columns]
+    if missing:
+        raise StorageError(f"{TRANSACTIONS_FILE} is damaged: it has no "
+                           f"{', '.join(missing)} column.")
+    transactions = []
+    for row_number, row in enumerate(rows, start=2):     # row 1 is the header
+        try:
+            datetime.strptime(row["date"] or "", "%Y-%m-%d")
+            amount = float(row["amount"])
+        except (TypeError, ValueError):
+            raise StorageError(f"{TRANSACTIONS_FILE} is damaged: row {row_number} has an "
+                               f"invalid date or amount. Fix that row in {path}") from None
+        # "or ''" turns a missing value (None) into blank text.
+        transaction = {column: row[column] or "" for column in TRANSACTION_COLUMNS}
+        transaction["amount"] = amount
+        transactions.append(transaction)
+    return transactions
+
+
+def save_transactions(folder, transactions):
+    """
+    Save a business's complete list of transactions to transactions.csv,
+    replacing the old file. Amounts are written with 2 decimals.
+
+    Like write_json, it writes a temporary file first, so a crash can't leave
+    a half-written file.
+    """
+    path = Path(folder) / TRANSACTIONS_FILE
+    temp_path = path.with_name(path.name + ".tmp")
+    try:
+        with open(temp_path, "w", encoding="utf-8", newline="") as file:
+            # extrasaction="ignore": any extra keys a transaction has are not saved.
+            writer = csv.DictWriter(file, fieldnames=TRANSACTION_COLUMNS,
+                                    extrasaction="ignore", lineterminator="\n")
+            writer.writeheader()
+            for transaction in transactions:
+                row = dict(transaction)
+                row["amount"] = f"{transaction['amount']:.2f}"
+                writer.writerow(row)
+        temp_path.replace(path)
+    except OSError as error:
+        raise StorageError(f"Couldn't save {TRANSACTIONS_FILE}: {error.strerror}.") from error
 
 
 # ---------------------------------------------------------------------------

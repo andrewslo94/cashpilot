@@ -15,8 +15,9 @@ import sys
 import traceback
 from datetime import date, datetime
 
-from cashpilot import profile, storage
+from cashpilot import importer, profile, storage
 from cashpilot import ui_helpers as ui
+from cashpilot.importer import ImportFileError
 from cashpilot.profile import ProfileError
 from cashpilot.storage import StorageError
 from cashpilot.ui_helpers import Cancelled
@@ -59,7 +60,7 @@ BUSINESS_MENU = [
 
 MAIN_MENU = [
     ("1", "Dashboard - 3 things to know", 8),
-    ("2", "Import transactions", 4),
+    ("2", "Import transactions", None),
     ("3", "Review uncategorized transactions", 5),
     ("4", "Budget & performance (P&L, budget vs actual)", 6),
     ("5", "Cash forecast & runway", 7),
@@ -102,6 +103,7 @@ ACTION_LABELS = {
 }
 
 HISTORY_PAGE_SIZE = 15
+PROBLEM_ROWS_SHOWN = 25     # rows with problems listed after an import (the rest are counted)
 ERROR_LOG = storage.BUSINESSES_DIR / "error_log.txt"
 
 
@@ -144,10 +146,18 @@ def run_safely(screen, *args):
     except StorageError as error:
         print("\n  File problem:")
         ui.print_wrapped(str(error), indent="    ")
+    except ImportFileError as error:
+        print("\n  That file couldn't be imported:")
+        ui.print_wrapped(str(error), indent="    ")
     except Exception:  # last-resort safety net: never show a traceback to the user
         log_unexpected_error()
     ui.pause()
     return None
+
+
+def plural(count, word):
+    """Write a count with a word: 1 transaction, 5 transactions."""
+    return f"{count:,} {word}" + ("" if count == 1 else "s")
 
 
 def show_not_built(label, build_step):
@@ -292,8 +302,9 @@ def load_sample_screen():
     slug = samples[ui.ask_choice("Which sample? (q to go back)", labels)]["slug"]
 
     if not profile.sample_is_loaded(slug):
-        profile.load_sample_business(slug)
-        print("\n  Loaded. Its profile and budget are ready.")
+        folder = profile.load_sample_business(slug)
+        count = len(storage.load_transactions(folder))
+        print(f"\n  Loaded. Its profile, budget, and {plural(count, 'transaction')} are ready.")
     else:
         print("\n  This sample is already loaded.")
         action = ui.ask_choice("What would you like to do?",
@@ -302,7 +313,6 @@ def load_sample_screen():
         if action == 1 and ui.ask_yes_no("Erase all changes to this sample?", default=False):
             profile.load_sample_business(slug, reset=True)
             print("  Reset to the original sample.")
-    print("  Note: importing the sample's transactions is added in Step 4.")
     ui.pause()
     return open_business(storage.business_folder(slug))
 
@@ -326,6 +336,18 @@ def run_business_menu():
 # Main menu (a business is open)
 # ---------------------------------------------------------------------------
 
+def describe_transactions(folder):
+    """One line about the business's saved transactions, for the header."""
+    try:
+        transactions = storage.load_transactions(folder)
+    except StorageError as error:
+        return f"can't be read. {error}"
+    if not transactions:
+        return "none yet (choose 2 to import a bank file)"
+    dates = [transaction["date"] for transaction in transactions]
+    return f"{len(transactions):,}, from {min(dates)} to {max(dates)}"
+
+
 def print_business_header(business):
     """Show which business is open and the key facts available so far."""
     current = business["profile"]
@@ -336,7 +358,8 @@ def print_business_header(business):
     print(f"  Template:      {template['name']}")
     print(f"  Opening cash:  {ui.format_money(current['opening_cash'])} "
           f"as of {current['opening_cash_date']}")
-    print("  Transactions:  none imported yet (importing is built in Step 4)")
+    ui.print_wrapped(describe_transactions(business["folder"]), indent=" " * 17,
+                     first_indent="  Transactions:  ")
     ui.print_rule("-")
 
 
@@ -353,7 +376,9 @@ def run_main_menu(business):
             return "exit"
         if choice == "12":
             return "switch"
-        if choice == "10":
+        if choice == "2":
+            run_safely(import_screen, business)
+        elif choice == "10":
             run_safely(activity_history_screen, business)
         elif choice == "11":
             run_safely(settings_screen, business)
@@ -361,6 +386,92 @@ def run_main_menu(business):
             _key, label, build_step = next(item for item in MAIN_MENU if item[0] == choice)
             show_not_built(label, build_step)
 
+
+# ---------------------------------------------------------------------------
+# Import transactions
+# ---------------------------------------------------------------------------
+
+def import_screen(business):
+    """Import a bank CSV: check every row, show the report, and save if the owner agrees."""
+    ui.print_header("Import transactions")
+    ui.print_wrapped("Import a CSV file exported from your bank. It needs the columns date, "
+                     "description, and amount (money in is positive, money out is negative). "
+                     "The columns counterparty and account are optional.")
+    print()
+    ui.print_wrapped("Type the file's location, or drag the file into this window, then press "
+                     "Enter. Example: sample_data/malformed_transactions.csv")
+    path = importer.path_from_text(ui.ask_text("CSV file (q to cancel)", max_length=1000))
+    report = importer.check_file(path, storage.load_transactions(business["folder"]))
+    print_import_summary(report)
+
+    if report["problem_rows"]:
+        print()
+        if ui.ask_yes_no(f"Show the {plural(len(report['problem_rows']), 'row')} "
+                         "with problems?", default=True):
+            print_problem_rows(report["problem_rows"])
+
+    new_count = len(report["transactions"])
+    print()
+    if new_count == 0:
+        print("  Nothing new to import, so nothing was saved.")
+    elif ui.ask_yes_no(f"Save {plural(new_count, 'new transaction')}?", default=True):
+        importer.save_import(business["folder"], report)
+        print(f"  Saved {plural(new_count, 'transaction')}.")
+        ui.print_wrapped("For now they are all marked 'Uncategorized'. Sorting them into "
+                         "categories is built in Step 5.")
+    else:
+        print("  Not imported. Nothing was saved.")
+    ui.pause()
+
+
+def print_import_summary(report):
+    """Show the import report's summary: what's ready to import and what was skipped."""
+    new_count = len(report["transactions"])
+    print()
+    ui.print_wrapped(f"Import summary for {report['file_name']}")
+    ui.print_rule("-")
+    print(f"  Rows read:        {report['rows_read']:,}")
+    print(f"  Ready to import:  {new_count:,}")
+    if new_count:
+        print(f"  Dates:            {report['first_date']} to {report['last_date']}")
+        print(f"  Money in:         {ui.format_money(report['total_in'], cents=True)}")
+        print(f"  Money out:        {ui.format_money(report['total_out'], cents=True)}")
+    print(f"  Skipped:          {report['skipped']:,}")
+    for problem, count in report["problem_counts"].items():
+        print(f"    {count:>6,}  {problem}")
+    if report["duplicates"]:
+        print(f"    {report['duplicates']:>6,}  duplicate "
+              "(already saved, or repeated in this file)")
+    if sum(report["problem_counts"].values()) > len(report["problem_rows"]):
+        print("    (Some rows had more than one problem.)")
+    if report["ignored_columns"]:
+        ui.print_wrapped("Columns CashPilot doesn't use (ignored): "
+                         + ", ".join(report["ignored_columns"]))
+
+
+def show_value(text):
+    """Show an original value from the file in quotes, or (blank)."""
+    return f'"{text.strip()}"' if text.strip() else "(blank)"
+
+
+def print_problem_rows(problem_rows):
+    """List skipped rows: row number, what's wrong, and what the file says."""
+    print("\n  Row numbers count the header as row 1, as in a spreadsheet.\n")
+    for item in problem_rows[:PROBLEM_ROWS_SHOWN]:
+        values = item["values"]
+        text = (f"{'; '.join(item['problems'])}. In the file: date {show_value(values['date'])}, "
+                f"description {show_value(values['description'])}, "
+                f"amount {show_value(values['amount'])}")
+        prefix = f"  Row {item['row']:>4}: "
+        ui.print_wrapped(text, indent=" " * len(prefix), first_indent=prefix)
+    hidden = len(problem_rows) - PROBLEM_ROWS_SHOWN
+    if hidden > 0:
+        print(f"  ...and {plural(hidden, 'more row')} with problems.")
+
+
+# ---------------------------------------------------------------------------
+# Activity history
+# ---------------------------------------------------------------------------
 
 def print_audit_row(row):
     """Print one audit log entry: date and time, action, and wrapped details."""

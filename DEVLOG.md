@@ -250,3 +250,64 @@ no crashes or error dumps. It fixed three small things it noticed:
 - Settings shows all thresholds with a `*` marking the owner's own values, so it's clear what
   was changed from the standard values.
 - Resetting a sample business needs two confirmations, because it erases changes.
+
+---
+
+## 2026-12-02 - Step 4: Importing bank transactions
+
+**What I asked the coding agent to do:** Build the transaction importer (Feature 2, part 1):
+read a bank CSV, check every row, skip bad rows and duplicates, and show an import report. Also
+make "Load a sample business" bring in the sample's transactions.
+
+**What was built:**
+- `cashpilot/importer.py` reads a CSV and checks it in two steps:
+  - `check_file()` checks every row but saves nothing, so the owner sees a summary first: rows
+    read, ready to import, date range, money in and out, and rows skipped by reason.
+  - `save_import()` saves only after the owner says yes, then records it in the activity
+    history.
+  - Bad rows are skipped and listed with their row number and original values: missing or
+    invalid date, blank description, and missing, non-numeric, or zero amount.
+  - Exact duplicates (same date, description, and amount) are skipped and counted, whether
+    they were already saved or repeated in the same file.
+- `cashpilot/storage.py` can now load and save each business's `transactions.csv`, and gives a
+  clear message if the file has been damaged.
+- Loading a sample business now imports its transactions too: 1,315 for Riverbend, 601 for
+  Nimbus, and 357 for Brightpath.
+- `main.py`:
+  - Main menu option 2 (Import transactions) works.
+  - The header shows how many transactions are saved and their date range.
+  - File problems show a friendly message.
+- Tests: `tests/test_importer.py` (31 tests) and 3 new storage tests, for 125 tests in total.
+  They check the malformed file against `PLANTED_ISSUES.md` (11 read, 5 imported, 6 skipped,
+  in $2,503.40, out $14,160.25). They also check that each sample's opening cash plus all its
+  transactions equals the generator's ending cash, so no row was lost or changed.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:** The agent ran scripted sessions in a scratch copy of the app:
+- importing the malformed file, and importing it again
+- a missing file, a folder, a `.txt` file, and a file missing a column
+- typing `q`, and a dragged-in path with quotes and spaces
+- a hand-damaged `transactions.csv`, and resetting a sample
+
+There were no crashes or error dumps. It improved three things:
+- "File not found" now shows the full location CashPilot looked in, not just the name typed.
+- The damaged-file message now says which file to fix.
+- An error message said "1 rows" and was reworded.
+
+**Decisions made and why:**
+- **Check first, save second.** The owner sees what will be imported and what was skipped
+  before anything is saved. Skipped rows are shown only if they ask: summary first, details on
+  request, following the Brain Fry principle.
+- **Uncategorized for now.** Every imported transaction is marked "Uncategorized" until Step 5
+  builds the categorizer, instead of the app showing categories that don't exist yet.
+- **Amounts are never guessed.** "$1,234.56" and accounting-style "(45.00)" are accepted, but
+  something unclear like "1.234,56" is rejected and reported.
+- **Row numbers match a spreadsheet** (the header is row 1), so the owner can find the bad row
+  in Excel or Numbers.
+- **Loading a sample is all or nothing.** If a sample file is damaged, the half-loaded sample
+  is removed and the message explains how to re-create it.
+- **The import summary shows cents** so the owner can match it to their bank statement.
+  Everywhere else money is shown in whole dollars.
+- **This step changed 6 files instead of about 5.** The extra one is 3 small tests in
+  `tests/test_storage.py`, so storage's new functions are tested in storage's own test file.

@@ -6,6 +6,7 @@ Its format is in CLAUDE.md section 15.1, item 12. This module can:
   - list and load the industry templates
   - build and check new profiles (every value is validated)
   - create a business, open it, or load one of the sample businesses
+    (with its budget and transactions)
   - work out the settings to use (config.json defaults + the business's overrides)
   - change profile values and loans, recording each change in the audit log
 
@@ -19,7 +20,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from cashpilot import storage
+from cashpilot import importer, storage
 
 # The sample businesses, in the order the menu shows them.
 SAMPLE_SLUGS = ["riverbend_coffee", "nimbus_labs", "brightpath_agency"]
@@ -377,14 +378,14 @@ def sample_is_loaded(slug, businesses_dir=storage.BUSINESSES_DIR):
 
 
 def load_sample_business(slug, businesses_dir=storage.BUSINESSES_DIR,
-                         sample_profiles_dir=storage.SAMPLE_PROFILES_DIR, reset=False):
+                         sample_profiles_dir=storage.SAMPLE_PROFILES_DIR,
+                         sample_data_dir=storage.SAMPLE_DATA_DIR, reset=False):
     """
-    Copy a sample business's profile and budget into its own business folder.
-    Returns the folder path.
+    Copy a sample business's profile and budget into its own business folder,
+    and import its transactions from sample_data/. Returns the folder path.
 
     If the sample is already loaded, reset=True replaces it with a fresh copy,
     erasing any changes. It never replaces a folder that isn't a sample.
-    (Step 4 adds importing the sample's transactions here.)
     """
     source = Path(sample_profiles_dir) / slug
     if not (source / storage.PROFILE_FILE).exists():
@@ -406,10 +407,37 @@ def load_sample_business(slug, businesses_dir=storage.BUSINESSES_DIR,
     if (source / storage.BUDGET_FILE).exists():
         shutil.copyfile(source / storage.BUDGET_FILE, folder / storage.BUDGET_FILE)
     profile = load_profile(folder)   # checks the copied profile
+    count = import_sample_transactions(folder, profile, sample_data_dir, businesses_dir)
     storage.append_audit(folder, "business_created",
                          f"Loaded sample business '{profile['business_name']}' "
-                         "(SIMULATED SAMPLE DATA) with its sample budget")
+                         f"(SIMULATED SAMPLE DATA) with its sample budget and "
+                         f"{count:,} transactions")
     return folder
+
+
+def import_sample_transactions(folder, profile, sample_data_dir, businesses_dir):
+    """
+    Import the transactions file named in a sample's profile, and return how
+    many transactions were saved.
+
+    The sample files are clean, so a skipped row means the file was changed or
+    damaged. Then the half-loaded sample folder is removed and ProfileError
+    explains how to fix it: all or nothing.
+    """
+    path = Path(sample_data_dir) / profile["sample_data_file"]
+    try:
+        report = importer.check_file(path, [])
+        problem = (f"{report['skipped']} row(s) in the file had problems."
+                   if report["skipped"] else None)
+    except importer.ImportFileError as error:
+        problem = str(error)
+    if problem:
+        storage.delete_business_folder(folder, businesses_dir)
+        raise ProfileError(f"The sample's transactions couldn't be loaded. {problem} To "
+                           "re-create the sample files, run: "
+                           "python scripts/generate_sample_data.py")
+    storage.save_transactions(folder, report["transactions"])
+    return len(report["transactions"])
 
 
 # ---------------------------------------------------------------------------
