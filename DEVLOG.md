@@ -411,3 +411,55 @@ There were no crashes. It fixed two things it noticed:
 - **Plain-English type labels.** The owner doesn't need to know what "COGS" means to pick the
   right category.
 - **Re-running rules on open,** so no one has to remember a "re-categorize" step.
+
+---
+
+## 2026-12-02 - Step 6a: Statements logic (P&L, budgets, targets, trend, KPIs)
+
+**What I asked the coding agent to do:** Start Step 6, Budget & Performance (Feature 3). It
+needed more files than the per-step limit, so it was split like Steps 3 and 5: 6a is the
+calculations and their tests, and 6b builds the screens.
+
+**What was built:**
+- `cashpilot/statements.py`:
+  - **Monthly P&L** (cash basis): revenue, COGS, gross profit and margin, operating expenses by
+    category, operating income, debt service, net cash income and margin. Memo lines show
+    equipment purchases, owner draws, loan or investment money received, and uncategorized
+    money in and out.
+  - **Budget vs actual** for each category: variance in $ and %, and a status of On track /
+    Over budget / Under target / No budget.
+  - **Budget suggestions** from the last 3 months' averages, and adjusting them by a percentage.
+    Budgets are saved to and loaded from `budget.json`, and saving is recorded in the activity
+    history.
+  - **Targets check**, **trend** (revenue, expenses, net cash income by month), the template's
+    **industry KPIs**, and the **top customer's share** of revenue.
+  - **Current cash**, and the rule for the **latest complete month**.
+- `tests/fixtures/small_cafe/transactions.csv`: a tiny made-up business with 3 months of data.
+  Every expected number was worked out by hand and is written out at the top of
+  `tests/test_statements.py`. It includes a refund, an equipment purchase, an owner draw, a loan
+  received, a transfer, and uncategorized items.
+- `tests/test_statements.py`: 29 new tests, for 179 in total.
+  - Every month of all three sample businesses matches the generator's answer key.
+  - Every planted number in `PLANTED_ISSUES.md` is checked, such as Riverbend's November gross
+    margin of 57.7%, Nimbus's Cloud Hosting at 35.8% over budget, and Lumen at 44.8% of
+    Brightpath's revenue.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:** All 29 new tests passed on the first run. The answer key showed
+that Riverbend's planted November net margin (−16.6%) only works out if uncategorized
+transactions are left out of the P&L, which settled how they are handled.
+
+**Decisions made and why:**
+- **Uncategorized transactions stay out of the P&L until they're sorted,** but they're shown
+  as a memo line. CashPilot doesn't guess whether an unknown deposit is a sale, and nothing is
+  hidden.
+- **Margins show "N/A" when there's no revenue,** so a slow month never crashes the program
+  with a divide-by-zero error.
+- **"Latest complete month" uses only the data, not today's date,** so the same data always
+  gives the same results. A month counts if the data reaches within 3 days of its end, because
+  banks don't post on weekends.
+- **Budget suggestions leave out equipment purchases.** A one-time $2,500 grinder shouldn't
+  become an $833-a-month spending allowance.
+- **Exactly 10% over budget is still "On track";** only more than 10% is flagged. This follows
+  the spec's "greater than" rule, and a test checks it.

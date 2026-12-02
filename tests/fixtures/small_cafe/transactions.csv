@@ -1,0 +1,30 @@
+date,description,amount,counterparty,account,category
+2026-08-31,CARD SALES BEFORE OPENING DATE,700.00,,Checking,Card Sales
+2026-09-01,SQUARE DEPOSIT,10000.00,,Checking,Card Sales
+2026-09-05,ACME CORP CATERING,2000.00,Acme Corp,Checking,Catering & Events
+2026-09-10,SYSCO FOODS,-3000.00,Sysco,Checking,Ingredients & Supplies
+2026-09-15,GUSTO PAYROLL,-4000.00,Gusto,Checking,Payroll
+2026-09-20,RENT,-1500.00,Landlord,Checking,Rent
+2026-09-25,EQUIPMENT LOAN PAYMENT,-500.00,Bank,Checking,Loan Payments
+2026-09-28,TRANSFER TO SAVINGS,-1000.00,,Checking,Transfers
+2026-10-01,SQUARE DEPOSIT,8000.00,,Checking,Card Sales
+2026-10-03,ACME CORP CATERING,4000.00,Acme Corp,Checking,Catering & Events
+2026-10-08,SYSCO FOODS,-3600.00,Sysco,Checking,Ingredients & Supplies
+2026-10-12,SYSCO FOODS REFUND,100.00,Sysco,Checking,Ingredients & Supplies
+2026-10-15,GUSTO PAYROLL,-4000.00,Gusto,Checking,Payroll
+2026-10-20,RENT,-1500.00,Landlord,Checking,Rent
+2026-10-22,CITY POWER,-300.00,City Power,Checking,Utilities
+2026-10-25,EQUIPMENT LOAN PAYMENT,-500.00,Bank,Checking,Loan Payments
+2026-10-27,NEW ESPRESSO GRINDER,-2500.00,Supplier,Checking,Equipment Purchases
+2026-10-29,OWNER DRAW,-1000.00,,Checking,Owner Draws
+2026-10-30,SMALL BUSINESS LOAN PROCEEDS,20000.00,Bank,Checking,Investment & Loan Proceeds
+2026-10-31,MYSTERY PAYMENT,-50.00,,Checking,Uncategorized
+2026-11-02,SQUARE DEPOSIT,6000.00,,Checking,Card Sales
+2026-11-05,BETA LLC CATERING,3000.00,Beta LLC,Checking,Catering & Events
+2026-11-10,SYSCO FOODS,-4500.00,Sysco,Checking,Ingredients & Supplies
+2026-11-15,GUSTO PAYROLL,-4000.00,Gusto,Checking,Payroll
+2026-11-18,RENT,-1500.00,Landlord,Checking,Rent
+2026-11-20,STATE SALES TAX,-1200.00,State,Checking,Taxes
+2026-11-25,EQUIPMENT LOAN PAYMENT,-500.00,Bank,Checking,Loan Payments
+2026-11-30,MOBILE DEPOSIT,80.00,,Checking,Uncategorized
+2026-12-02,SQUARE DEPOSIT,500.00,,Checking,Card Sales

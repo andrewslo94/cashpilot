@@ -569,10 +569,12 @@ Submit as PDF or Word.
 - **Step 4 — Importer + validation + import report:** done 2026-12-02.
 - Step 5 is split (file limit), like Step 3: **5a** = logic layer (`categorizer.py` + tests, `storage.py`, `tests/test_templates.py` now imports `CATEGORY_TYPES` and `keyword_matches` from the package); **5b** = interface and integration.
 - **Step 5a — Categorizer (rules engine):** done 2026-12-02.
-- **Step 5b — Categorizing on import + Review uncategorized screen:** built 2026-12-02, waiting for my test confirmation. **Next: Step 6 — P&L, budget, budget vs actual, KPIs (+ tests)** in `statements.py`. Step 6 must also:
-  - add current cash to the main-menu header (§15.1 #2; transfers are left out)
-  - build Settings → Budget (currently "not built yet")
-  - define and test the "latest complete month" rule (§15.1 #4)
+- **Step 5b — Categorizing on import + Review uncategorized screen:** done 2026-12-02.
+- Step 6 is split (file limit): **6a** = logic layer (`statements.py`, `tests/test_statements.py`, `tests/fixtures/small_cafe/transactions.csv`); **6b** = interface.
+- **Step 6a — Statements logic (P&L, budgets, targets, trend, KPIs, current cash):** built 2026-12-02, waiting for my test confirmation. **Next: Step 6b**, in `main.py`:
+  - Budget & performance screen (menu 4), with the latest complete month as the default. It shows the P&L with change vs the prior month, budget vs actual, the targets check, the trend (last 12 complete months), and KPIs.
+  - Settings → Budget: suggest from the last 3 complete months, enter by hand, or adjust by %.
+  - Current cash in the main-menu header.
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -607,3 +609,18 @@ Submit as PDF or Word.
     - If the keyword would also categorize other uncategorized transactions, matches transactions that already have a category (future imports would follow the rule), or misses part of the group, the owner sees exactly that and must confirm (default no). They can then try another keyword or skip the rule.
     - Any part of the group the keyword misses still gets the chosen category now, just without the rule.
     - Viewing or deleting saved rules isn't in this version.
+22. **Statements (Step 6a):**
+    - **P&L:** follows §6.2. Transfers and financing are left out. Capex and owner draws are memo lines. Uncategorized transactions are also left out of the P&L until they're sorted, but shown as memo lines (money in and money out); this matches PLANTED_ISSUES (Riverbend Nov net margin −16.6%).
+    - **Margins and changes:** margins are None ("N/A") when revenue is $0 or less. A % change is measured against the size of the previous amount, and is N/A when that was $0.
+    - **Trend expenses** = COGS + operating expenses + debt service, so revenue − expenses = net cash income.
+    - **Latest complete month:** decided from the data only (not today's date), so results are repeatable. The first month counts if the data starts by day 4. The last month counts if the data reaches within 3 days of the month's end. Months in between always count.
+    - **Budgets:**
+      - Allowed for revenue, cogs, operating_expense, payroll, tax, debt_service, capital_expenditure and owner_draw.
+      - Suggestions are the average of the last 3 complete months, in whole dollars. Capex isn't suggested because it's one-time.
+      - "Adjust by %" takes one % for revenue and one for all costs.
+      - Saving a $0 budget removes that category's budget.
+      - Exactly at a threshold counts as On track. A category with money but no budget shows "No budget".
+    - **KPIs:**
+      - Average daily revenue = the month's revenue ÷ its calendar days.
+      - Top customer share uses the last `forecast_lookback_months` ending at the chosen month.
+      - The burn and runway KPIs say "shown on the cash forecast screen (Step 7)" until Step 7 calculates them.
