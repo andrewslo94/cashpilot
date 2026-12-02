@@ -105,6 +105,11 @@ below target in Nov 2026, 3. Cash falls below your safety cushion in Feb 2027.
 **Decision Lab test (TESTING.md scenario 2):** compare a $250,000 loan with a $250,000 equity
 raise at a $2,000,000 pre-money valuation. Because Nimbus loses money every month, a loan
 should fail the debt-coverage criteria. Equity means 11.1% dilution ($250,000 / $2,250,000).
+Confirmed in Step 9 with a 9%, 60-month loan:
+- The loan costs $5,189.59 a month ($61,375 of interest) and DSCR becomes -12.01, so it does
+  **not** meet the criteria. Runway would be 8.4 months.
+- Equity sells 11.1% (post-money $2,250,000) and runway becomes 9.1 months.
+- A line of credit at 12% costs $2,500 a month in interest (DSCR -24.93).
 
 ---
 

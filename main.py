@@ -16,10 +16,11 @@ import sys
 import traceback
 from datetime import date, datetime
 
-from cashpilot import (categorizer, forecast, importer, insights, profile, risk, statements,
-                       storage)
+from cashpilot import (categorizer, decisions, forecast, importer, insights, profile, risk,
+                       statements, storage)
 from cashpilot import ui_helpers as ui
 from cashpilot.categorizer import RuleError
+from cashpilot.decisions import DecisionError
 from cashpilot.importer import ImportFileError
 from cashpilot.profile import ProfileError
 from cashpilot.storage import StorageError
@@ -68,7 +69,7 @@ MAIN_MENU = [
     ("4", "Budget & performance (P&L, budget vs actual)", None),
     ("5", "Cash forecast & runway", None),
     ("6", "Risk & controls check", None),
-    ("7", "Decision lab (capital allocation & funding)", 9),
+    ("7", "Decision lab (capital allocation & funding)", None),
     ("8", "What-if stress test", 10),
     ("9", "Generate stakeholder report", 11),
     ("10", "Activity history (audit log)", None),
@@ -82,6 +83,13 @@ SETTINGS_MENU = [
     ("2", "Alert thresholds and assumptions", None),
     ("3", "Loans", None),
     ("4", "Budget", None),
+    ("0", "Back", None),
+]
+
+DECISION_MENU = [
+    ("1", "Compare uses of money (investment, new hire, paying down a loan)", None),
+    ("2", "Compare ways to raise money (loan, line of credit, equity)", None),
+    ("3", "View saved decisions", None),
     ("0", "Back", None),
 ]
 
@@ -194,6 +202,9 @@ def run_safely(screen, *args):
     except RuleError as error:
         print("\n  That couldn't be saved:")
         ui.print_wrapped(str(error), indent="    ")
+    except DecisionError as error:
+        print("\n  That couldn't be calculated:")
+        ui.print_problems(error.problems)
     except Exception:  # last-resort safety net: never show a traceback to the user
         log_unexpected_error()
     ui.pause()
@@ -477,6 +488,8 @@ def run_main_menu(business):
             run_safely(forecast_screen, business)
         elif choice == "6":
             run_safely(risk_screen, business)
+        elif choice == "7":
+            run_safely(decision_lab_screen, business)
         elif choice == "10":
             run_safely(activity_history_screen, business)
         elif choice == "11":
@@ -1299,6 +1312,324 @@ def flag_screen(business, flag):
     risk.review_flag(business["folder"], flag, decision, note)
     print(f"  Saved: {risk.REVIEW_LABELS[decision]}.")
     ui.pause()
+
+
+# ---------------------------------------------------------------------------
+# Decision lab
+# ---------------------------------------------------------------------------
+
+def format_irr(irr):
+    """IRR for display: "12.3%", "over 1,000%" for huge values, or "N/A"."""
+    if irr is None:
+        return "N/A"
+    if irr > 10:                    # 10 = 1,000% a year
+        return "over 1,000%"
+    return f"{irr * 100:.1f}%"
+
+
+def format_runway(months):
+    """Runway for display: "8.4 mo", or "no limit" when cash flow is positive."""
+    return "no limit" if months is None else f"{months:.1f} mo"
+
+
+def criterion_marker(passed):
+    """[OK] / [X] / N/A for one criterion."""
+    if passed is None:
+        return "N/A"
+    return "[OK]" if passed else "[X]"
+
+
+def decision_lab_screen(business):
+    """Decision lab menu: compare uses of money, ways to raise money, or saved decisions."""
+    data = load_money_data(business)
+    start = decisions.starting_point(business["profile"], data["transactions"], data["types"],
+                                     data["settings"])
+    while True:
+        ui.print_header(f"Decision lab - {business['profile']['business_name']}")
+        ui.print_wrapped("Compare where to put money and how to pay for it. CashPilot checks "
+                         "each option against your own criteria; it doesn't tell you what to do.")
+        print()
+        if start is None:
+            ui.print_wrapped("CashPilot needs at least one complete month of transactions "
+                             "before it can compare decisions.")
+        else:
+            dscr = "no debt" if start["dscr"] is None else f"{start['dscr']:.2f}"
+            ui.print_wrapped(f"Today: cash {ui.format_money(start['cash'])}; average net cash "
+                             f"flow {signed_money(start['average_net_cash_flow'])} a month; "
+                             f"runway {format_runway(start['runway_months'])}; cushion "
+                             f"{ui.format_money(start['cushion'])}; debt coverage (DSCR) "
+                             f"{dscr}.")
+        print()
+        ui.print_menu(DECISION_MENU)
+        choice = ui.ask_menu_key(menu_keys(DECISION_MENU))
+        if choice == "0":
+            return
+        if choice == "3":
+            run_safely(saved_decisions_screen, business)
+        elif start is None:
+            print("  Import at least one complete month of transactions first.")
+            ui.pause()
+        elif choice == "1":
+            run_safely(capital_screen, business, data, start)
+        else:
+            run_safely(funding_screen, business, data, start)
+
+
+# --- Compare uses of money -------------------------------------------------
+
+def capital_screen(business, data, start):
+    """Add 1 to 4 options, then compare them side by side."""
+    settings = data["settings"]
+    ui.print_header("Compare uses of money")
+    ui.print_wrapped(f"Add 1 to {decisions.MAX_OPTIONS} options to compare. Type q at any "
+                     "question to cancel.")
+    kinds = ["Investment or purchase", "New hire"]
+    if business["profile"]["loans"]:
+        kinds.append("Pay down a loan")
+    options = []
+    while len(options) < decisions.MAX_OPTIONS:
+        print(f"\n  Option {len(options) + 1}")
+        choices = kinds + (["Done adding options - compare them"] if options else [])
+        kind = ui.ask_choice("What kind of option?", choices)
+        if kind == len(kinds):
+            break
+        try:
+            if kind == 0:
+                options.append(ask_investment())
+            elif kind == 1:
+                options.append(ask_hire(settings))
+            else:
+                options.append(ask_paydown(business["profile"]["loans"]))
+        except DecisionError as error:
+            ui.print_problems(error.problems)
+            print("  That option wasn't added. Let's try again.")
+
+    results = decisions.compare_options(options, start, settings)
+    assumptions = decisions.capital_assumptions(start, settings, options)
+    print_capital_results(results, start, assumptions)
+    print()
+    if ui.ask_yes_no("Save this comparison (for your reports)?", default=False):
+        decisions.save_decision(business["folder"], decisions.capital_record(results, assumptions))
+        print("  Saved.")
+    ui.pause()
+
+
+def ask_investment():
+    """Ask for an investment or purchase."""
+    name = ui.ask_text("Short name (e.g. Second espresso machine)", max_length=40)
+    upfront = ui.ask_float("Upfront cost, $", minimum=0)
+    monthly_in = ui.ask_float("Extra money in each month (more sales or savings), $", minimum=0)
+    monthly_cost = ui.ask_float("Extra cost each month, $", minimum=0, default=0)
+    life = ui.ask_int("Useful life, months", 1, decisions.MAX_MONTHS)
+    salvage = ui.ask_float("What it's worth at the end (salvage value), $", minimum=0, default=0)
+    loan = None
+    if upfront > 0 and ui.ask_yes_no("Pay for it with a new loan?", default=False):
+        rate = ui.ask_float("Loan interest rate, % a year", 0, 100)
+        months = ui.ask_int("Loan term, months", 1, decisions.MAX_MONTHS)
+        loan = {"annual_rate_pct": rate, "months": months}
+    return decisions.investment_option(name, upfront, monthly_in, monthly_cost, life, salvage,
+                                       loan)
+
+
+def ask_hire(settings):
+    """Ask for a new hire."""
+    name = ui.ask_text("Short name (e.g. Barista)", max_length=40)
+    salary = ui.ask_float("Monthly salary, $", minimum=0.01)
+    burden = ui.ask_float("Burden rate for payroll taxes and benefits, %", 0, 100,
+                          default=settings["payroll_burden_pct"])
+    benefit = ui.ask_float("Revenue or savings the hire brings each month, $ (0 if none)",
+                           minimum=0, default=0)
+    months = ui.ask_int("Months to look at", 1, decisions.MAX_MONTHS,
+                        default=settings["max_payback_months"])
+    start_month = ui.ask_int("Start month (1 = next month)", 1, months, default=1)
+    hiring_cost = ui.ask_float("One-time hiring cost, $", minimum=0, default=0)
+    return decisions.hire_option(name, salary, burden, benefit, start_month, months, hiring_cost)
+
+
+def ask_paydown(loans):
+    """Ask which loan to pay down and by how much."""
+    index = ui.ask_choice("Which loan?", [describe_loan(loan) for loan in loans])
+    loan = loans[index]
+    balance = ui.format_money(loan["balance"], cents=True)
+    extra = ui.ask_float(f"Extra payment now, $ (up to {balance})", minimum=0.01,
+                         maximum=loan["balance"])
+    short_name = loan["name"].split(" (")[0]          # leave out a bank name in brackets
+    name = ui.ask_text("Short name", default=f"Pay down {short_name}"[:40], max_length=40)
+    return decisions.paydown_option(name, loan, extra)
+
+
+def print_table(row_labels, columns, label_width=24, column_width=14):
+    """
+    Print a side-by-side table. `columns` is a list of (heading, [cell text per row]).
+    """
+    print(" " * (label_width + 2) + "".join(f"{heading[:column_width - 1]:>{column_width}}"
+                                            for heading, _cells in columns))
+    for number, label in enumerate(row_labels):
+        cells = "".join(f"{cells[number]:>{column_width}}" for _heading, cells in columns)
+        print(f"  {label:<{label_width}}{cells}")
+
+
+def print_capital_results(results, start, assumptions):
+    """The side-by-side comparison, each option's criteria, and the assumptions."""
+    ui.print_header("Comparison")
+    for rank, result in enumerate(results, start=1):
+        print(f"  #{rank}  {result['name']} ({decisions.KIND_LABELS[result['kind']]})")
+    print()
+    rows = ["Upfront cash", "Monthly cash effect", "Payback", "NPV", "IRR (per year)",
+            "Cash after paying", "Lowest cash (12 months)", "Runway after", "DSCR after",
+            "Meets all your criteria"]
+    columns = []
+    for rank, result in enumerate(results, start=1):
+        upfront = ui.format_money(result["upfront_cash"])
+        if result["option"]["loan"]:
+            upfront += " (loan)"
+        payback = result["payback_months"]
+        columns.append((f"#{rank}", [
+            upfront,
+            signed_money(result["cash_impact"]),
+            "N/A" if payback is None else f"{payback} mo",
+            ui.format_money(result["npv"]),
+            format_irr(result["irr"]),
+            ui.format_money(result["cash_after"]),
+            ui.format_money(result["lowest_cash"]),
+            format_runway(result["runway_months"]),
+            "-" if result["dscr_after"] is None else f"{result['dscr_after']:.2f}",
+            "Yes" if result["meets_all"] else "No",
+        ]))
+    print_table(rows, columns)
+
+    print()
+    for rank, result in enumerate(results, start=1):
+        print(f"  #{rank} {result['name']}")
+        for row in result["criteria"]:
+            ui.print_wrapped(f"{row['label']}: {row['detail']}", indent=" " * 11,
+                             first_indent=f"    {criterion_marker(row['passed']):<6} ")
+        details = result["option"]["details"]
+        if result["kind"] == "paydown":
+            ui.print_wrapped(f"Saves {ui.format_money(details['interest_saved'])} of interest; "
+                             f"the loan ends {plural(details['months_saved'], 'month')} sooner, "
+                             f"freeing {ui.format_money(details['monthly_payment'])} a month "
+                             "after that.", indent=" " * 11, first_indent=" " * 11)
+        print()
+    ui.print_wrapped(decisions.RANKING_NOTE)
+    print("\n  Assumptions:")
+    for line in assumptions:
+        ui.print_wrapped(line, indent="      ", first_indent="    - ")
+
+
+# --- Compare ways to raise money -----------------------------------------
+
+def funding_screen(business, data, start):
+    """Compare a bank loan, a line of credit, and equity for the same amount."""
+    settings = data["settings"]
+    ui.print_header("Compare ways to raise money")
+    ui.print_wrapped("Compare a bank loan, a line of credit, and selling part of the company "
+                     "(equity) for the same amount. Type q at any question to cancel.")
+    print()
+    amount = ui.ask_float("Amount to raise, $", minimum=0.01)
+    loan_terms = credit_rate = pre_money = None
+    if ui.ask_yes_no("Include a bank loan?", default=True):
+        loan_terms = {"annual_rate_pct": ui.ask_float("Loan interest rate, % a year", 0, 100),
+                      "months": ui.ask_int("Loan term, months", 1, decisions.MAX_MONTHS,
+                                           default=60)}
+    if ui.ask_yes_no("Include a line of credit?", default=True):
+        credit_rate = ui.ask_float("Line of credit interest rate, % a year", 0, 100)
+    if ui.ask_yes_no("Include an equity raise?", default=True):
+        pre_money = ui.ask_float("What the company is worth before the investment "
+                                 "(pre-money valuation), $", minimum=0.01)
+    results = decisions.compare_funding(amount, start, settings, loan_terms, credit_rate,
+                                        pre_money)
+    assumptions = decisions.funding_assumptions(start, settings)
+    print_funding_results(amount, results, start, assumptions)
+    print()
+    if ui.ask_yes_no("Save this comparison (for your reports)?", default=False):
+        decisions.save_decision(business["folder"],
+                                decisions.funding_record(amount, results, assumptions))
+        print("  Saved.")
+    ui.pause()
+
+
+def print_funding_results(amount, results, start, assumptions):
+    """The side-by-side funding table, the plain-English trade-offs, and the assumptions."""
+    ui.print_header(f"Ways to raise {ui.format_money(amount)}")
+    dscr_now = "no debt" if start["dscr"] is None else f"{start['dscr']:.2f}"
+    ui.print_wrapped(f"Now: cash {ui.format_money(start['cash'])}, runway "
+                     f"{format_runway(start['runway_months'])}, debt coverage (DSCR) {dscr_now}.")
+    print()
+    rows = ["Monthly cost", "Total interest", "Ownership you keep", "Cash afterwards",
+            "Runway afterwards", "DSCR afterwards", "Affordable for you"]
+    columns = []
+    for result in results:
+        affordable = {True: "Yes", False: "No", None: "-"}[result["meets_all"]]
+        columns.append((result["name"], [
+            ui.format_money(result["monthly_cost"]),
+            "-" if result["total_interest"] is None else ui.format_money(result["total_interest"]),
+            f"{100 - result['ownership_sold_pct']:.1f}%",
+            ui.format_money(result["cash_after"]),
+            format_runway(result["runway_months"]),
+            "no debt" if result["dscr_after"] is None else f"{result['dscr_after']:.2f}",
+            affordable,
+        ]))
+    print_table(rows, columns, column_width=17)
+    print()
+    for result in results:
+        ui.print_wrapped(result["summary"], indent="      ",
+                         first_indent=f"  {result['name']}: ")
+        print()
+    ui.print_wrapped("This is decision support, not advice. Talk to a qualified professional "
+                     "before borrowing or selling part of the company.")
+    print("\n  Assumptions:")
+    for line in assumptions:
+        ui.print_wrapped(line, indent="      ", first_indent="    - ")
+
+
+# --- Saved decisions -------------------------------------------------------
+
+def saved_decisions_screen(business):
+    """List saved decisions, newest first, and show the one picked."""
+    records = list(reversed(decisions.load_decisions(business["folder"])))
+    while True:
+        ui.print_header("Saved decisions")
+        if not records:
+            print("  No saved decisions yet. Save a comparison to see it here and in reports.")
+            ui.pause()
+            return
+        for number, record in enumerate(records, start=1):
+            ui.print_wrapped(record["title"], indent=" " * 18,
+                             first_indent=f"  {number:>2}) {record['saved_on']}  ")
+        print("   0) Back")
+        choice = ui.ask_menu_key([str(n) for n in range(len(records) + 1)])
+        if choice == "0":
+            return
+        print_saved_decision(records[int(choice) - 1])
+        ui.pause()
+
+
+def print_saved_decision(record):
+    """Show one saved decision."""
+    ui.print_header(record["title"])
+    print(f"  Saved on {record['saved_on']}\n")
+    for option in record["options"]:
+        if record["type"] == "capital":
+            payback = option["payback_months"]
+            irr = None if option["irr_pct"] is None else option["irr_pct"] / 100
+            ui.print_wrapped(f"{option['name']}: NPV {ui.format_money(option['npv'])}, IRR "
+                             f"{format_irr(irr)}, payback "
+                             f"{'N/A' if payback is None else f'{payback} months'}. "
+                             f"{'Meets' if option['meets_all'] else 'Does not meet'} all your "
+                             "criteria.")
+            for row in option["criteria"]:
+                ui.print_wrapped(f"{row['label']}: {row['detail']}", indent=" " * 11,
+                                 first_indent=f"    {criterion_marker(row['passed']):<6} ")
+        else:
+            ui.print_wrapped(option["summary"], indent="      ",
+                             first_indent=f"  {option['name']}: ")
+        print()
+    if record["type"] == "capital":
+        ui.print_wrapped(record["ranking_note"])
+    print("\n  Assumptions:")
+    for line in record["assumptions"]:
+        ui.print_wrapped(line, indent="      ", first_indent="    - ")
 
 
 # ---------------------------------------------------------------------------

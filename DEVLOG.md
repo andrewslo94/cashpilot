@@ -738,3 +738,55 @@ screens.
   month and fails debt coverage, because Nimbus loses money every month. Equity sells 11.1% and
   extends runway to 9.1 months (vs 8.4 with the loan). CashPilot shows the trade-off; it doesn't
   pick one.
+
+---
+
+## 2026-12-02 - Step 9b: Decision lab screens
+
+**What I asked the coding agent to do:** Finish Step 9 by building the Decision lab screens
+(menu 7) on top of the 9a logic.
+
+**What was built (in `main.py`):**
+- **Decision lab menu.** It shows today's starting point: cash, net cash flow, runway, cushion,
+  and debt coverage. Then there are three choices.
+- **Compare uses of money:**
+  - Add up to 4 options: an investment or purchase (paid from cash or with a new loan), a new
+    hire, or paying down a loan.
+  - The results:
+    - a side-by-side table (upfront cash, monthly effect, payback, NPV, IRR, cash after,
+      lowest cash in the next 12 months, runway, DSCR, and whether it meets all your
+      criteria)
+    - each option's criteria marked [OK]/[X]/N/A
+    - "Ranked by NPV ... decision support, not advice"
+    - the assumptions
+- **Compare ways to raise money:** a bank loan, a line of credit, and equity for the same
+  amount. It shows a side-by-side table, a plain-English trade-off for each, and the
+  assumptions.
+- **Saving and viewing.** Comparisons can be saved for the reports (Step 11). Saved ones are
+  listed newest first and can be opened again. Saving is recorded in the activity history.
+- `PLANTED_ISSUES.md`: the confirmed Nimbus loan-vs-equity numbers for TESTING.md scenario 2.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:** The agent ran scripted sessions in a scratch copy:
+- Nimbus $250,000 loan vs line of credit vs equity (scenario 2), saving it, and opening it
+  again
+- Riverbend espresso machine vs barista vs paying down the espresso loan, typing a negative and
+  a blank cost first (scenario 3)
+- Brightpath with a loan-funded second office
+- choosing no funding option, and typing `q` partway through an option
+
+There were no crashes, and the bad numbers were re-asked with clear messages. It fixed one
+thing: the default name for a loan paydown was cut off mid-word ("...(Cascad"). It now leaves
+out the bank name in brackets.
+
+**Decisions made and why:**
+- **Starting point first.** The Decision lab opens with today's numbers, so every comparison is
+  read against where the business is now.
+- **Numbered columns.** The comparison table uses #1-#4 with a legend above it, so 4 options fit
+  on an 80-character screen.
+- **The assumptions are always printed under the results,** as the spec requires for every
+  decision. A "decision support, not advice" line appears after each comparison
+  (spec section 2.5).
+- **Very large IRRs show as "over 1,000%".** The exact figure (for example 84,000% for a hire
+  that pays back in 2 months) is mathematically right but meaningless to an owner.

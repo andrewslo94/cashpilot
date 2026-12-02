@@ -578,11 +578,12 @@ Submit as PDF or Word.
 - **Step 8a — Risk checks, flag reviews, "3 things to know" logic:** done 2026-12-02.
 - **Step 8b — Dashboard, Risk & controls screen, header status:** done 2026-12-02.
 - Step 9 is split (file limit): **9a** = logic layer (`finance_math.py`, `decisions.py`, `tests/test_finance_math.py`, `tests/test_decisions.py`, `storage.py`); **9b** = screens.
-- **Step 9a — Finance math + Decision lab logic:** built 2026-12-02, waiting for my test confirmation. **Next: Step 9b**, the Decision lab screens (menu 7):
-  - **Capital allocation:** add 1–4 options (investment, with an optional loan; new hire, evaluated over `max_payback_months` by default; debt paydown on a profile loan). Then show a side-by-side table, the criteria with [OK]/[X]/N/A, `RANKING_NOTE`, and the assumptions, and offer to save.
-  - **Funding comparison:** ask for the amount, loan rate and term, line-of-credit rate, and pre-money valuation. Show a side-by-side table, the plain-English summaries and the assumptions, and offer to save.
-  - **View saved decisions.**
-  - **Display rules:** show an IRR over 1,000% as "over 1,000%", and a missing IRR or payback as "N/A".
+- **Step 9a — Finance math + Decision lab logic:** done 2026-12-02.
+- **Step 9b — Decision lab screens:** built 2026-12-02 (`main.py`, `PLANTED_ISSUES.md`), waiting for my test confirmation. **Next: Step 10 — What-if stress test (+ tests)** in `scenarios.py`, plus menu 8 and `scenarios.json`. Notes for Step 10:
+  - It should build on the baseline forecast (`forecast.build_forecast`) and `risk.debt_service_coverage`.
+  - "Interest rates +2 points" re-prices variable profile loans and any saved `proposed_loan` in `decisions.json`; with neither, it says the scenario has no effect (§15.1 #5).
+  - "Largest customer leaves" uses `statements.top_customer_share`; it's unavailable without customer names (§15.1 #13).
+  - PLANTED_ISSUES expects Brightpath's largest-customer-leaves result to be about -$19,300 a month and a runway of about 9 months.
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -724,3 +725,19 @@ Submit as PDF or Word.
       - **Equity:** post-money valuation, % sold, and runway; no debt checks.
       - Each option gets a plain-English summary ending in "Meets your affordability criteria." or "Does not meet your criteria because: …".
     - **decisions.json** = `{"decisions": [record, ...]}`. Each record has `type` ("capital" or "funding"), `title`, option summaries, `assumptions`, and `saved_on`. Funding records keep `proposed_loan` {amount, annual_rate_pct, months, monthly_payment} for the reports and the "+2 points" stress test. Saving is logged as `decision_saved` with the title.
+28. **Decision lab screens (Step 9b):**
+    - **Menu 7** shows today's starting point (cash, average net cash flow, runway, cushion, DSCR), then 3 choices: compare uses of money, compare ways to raise money, view saved decisions. Without a complete month of data, it explains and only allows viewing saved decisions.
+    - **Uses of money:**
+      - Add 1–4 options. "Pay down a loan" is offered only when the profile has loans.
+      - A hire is looked at over `max_payback_months` by default, using the `payroll_burden_pct` default.
+      - A paydown's default name leaves out a bank name in brackets.
+      - Bad numbers are re-asked by the input helpers. A `DecisionError` from an option re-asks just that option.
+    - **Results:** a numbered legend (#1 = highest NPV), then a side-by-side table with:
+      - upfront cash (marked "(loan)" if loan-funded)
+      - monthly cash effect, payback, NPV, IRR
+      - cash after paying, lowest cash in the next 12 months, runway after, DSCR after
+      - "Meets all your criteria"
+      - Then each option's criteria with [OK]/[X]/N/A and its details, paydown savings, `RANKING_NOTE`, and the assumptions.
+    - **Ways to raise money:** one amount, then optionally a loan (rate, term, default 60 months), a line of credit (rate), and equity (pre-money valuation). The results are a side-by-side table (monthly cost, total interest, ownership kept, cash, runway, DSCR, affordable), each option's plain-English summary, a "decision support, not advice" line, and the assumptions.
+    - **Display:** an IRR above 1,000% a year shows as "over 1,000%"; a missing IRR or payback shows "N/A"; runway shows "no limit" when cash flow is positive.
+    - **Saving:** asked after each comparison (default no). Saved decisions are listed newest first and can be opened. `run_safely` shows a `DecisionError` as "That couldn't be calculated:" with each problem listed.
