@@ -574,3 +574,58 @@ No fixes were needed.
 - **KPI screen passes cash data in.** `statements.kpis` doesn't calculate the forecast itself;
   the screen passes the cash position in. This keeps the two modules from depending on each
   other.
+
+---
+
+## 2026-12-02 - Step 8a: Risk & controls checks and "3 things to know" (logic)
+
+**What I asked the coding agent to do:** Start Step 8: the risk and control checks (Feature 5),
+flag reviews, and the "3 things to know" ranking. It was split like Steps 3, 5, and 6: 8a is the
+logic and tests, and 8b builds the Dashboard and Risk screens.
+
+**What was built:**
+- `cashpilot/risk.py`:
+  - **All 12 checks from the spec:** low runway, cash cushion breach, gross and net margin vs
+    target, spending spikes, budget overruns, possible duplicate payments, large payments,
+    customer concentration, vendor concentration, weak debt coverage (DSCR), and uncategorized
+    spending.
+  - **What each flag says:** what was found (with numbers), why it matters, and a safeguard to
+    consider, plus a severity (critical / warning / info) and an area (Financial / Operational /
+    Internal Control).
+  - **Checks that can't run** (for example, no customer names) are listed as "unavailable"
+    instead of guessed.
+  - **Flag reviews:** the owner can mark a flag "Reviewed – OK", "Needs action", or "Dismiss"
+    with a note. It's saved in `flag_reviews.json` and recorded in the activity history. A
+    hidden flag comes back if its numbers change.
+- `cashpilot/insights.py`:
+  - picks the **"3 things to know"**: most serious first, then biggest dollar amount, and only
+    one item per subject
+  - finds **good news** (revenue up, cash-flow positive, margins on target, under budget)
+  - writes the **header's one-line status**
+- `cashpilot/storage.py` knows the `flag_reviews.json` file.
+- Tests: `tests/test_risk.py` (22) and `tests/test_insights.py` (10), for 231 in total. They
+  test each check with a few made-up transactions, including the exact thresholds, and check
+  that every planted issue is flagged with the right severity and nothing else:
+  - Riverbend: 5 warnings and 1 info, no critical
+  - Nimbus: low runway, cushion, cloud spike and overrun, and AWS
+  - Brightpath: one critical flag for Lumen's 44.8%
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:** All the new tests passed on the first run. Running the checks on the
+samples gave exactly the flags listed in `PLANTED_ISSUES.md`. Riverbend's DSCR came out at 4.16
+(the answer key says "about 4.2"). Nimbus's customer concentration is correctly reported as
+unavailable, because Stripe deposits have no customer names.
+
+**Decisions made and why:**
+- **One item per subject in "3 things to know".** Riverbend's repairs bill is both a spike and
+  a budget overrun. Showing both would waste one of the three places, so the dashboard shows it
+  once (Brain Fry: fewer, more useful items).
+- **"Needs action" stays visible.** "Reviewed – OK" and "Dismiss" hide a flag, but "Needs
+  action" keeps it on the list, because the owner still has something to do.
+- **Hidden flags come back if the numbers change,** for example a larger duplicate payment. A
+  review only covers what the owner actually saw.
+- **Recent activity only.** Duplicates and large payments are checked over the last 3 complete
+  months, so the list stays about things the owner can still act on.
+- **"Unavailable" instead of guessing.** Missing customer names means the check says it can't
+  run, rather than showing 0% concentration.

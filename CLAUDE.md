@@ -573,10 +573,13 @@ Submit as PDF or Word.
 - Step 6 is split (file limit): **6a** = logic layer (`statements.py`, `tests/test_statements.py`, `tests/fixtures/small_cafe/transactions.csv`); **6b** = interface.
 - **Step 6a — Statements logic (P&L, budgets, targets, trend, KPIs, current cash):** done 2026-12-02.
 - **Step 6b — Budget & performance screens, Settings → Budget, current cash in header:** done 2026-12-02.
-- **Step 7 — Cash forecast & runway:** built 2026-12-02 (6 files: `forecast.py`, `tests/test_forecast.py`, `statements.py`, `tests/test_statements.py`, `main.py`, `PLANTED_ISSUES.md`), waiting for my test confirmation. **Next: Step 8 — Risk & controls + flag reviews + "3 things to know" dashboard (+ tests)** in `risk.py` and `insights.py`, plus menus 1 and 6 and the header's one-line status. Probably split into 8a (logic) and 8b (screens). Step 8 should:
-  - reuse `forecast.runway_level` and `forecast.cushion_level`
-  - add DSCR (§6.5)
-  - save flag decisions in `flag_reviews.json`
+- **Step 7 — Cash forecast & runway:** done 2026-12-02.
+- Step 8 is split (file limit): **8a** = logic layer (`risk.py`, `insights.py`, `tests/test_risk.py`, `tests/test_insights.py`, `storage.py`); **8b** = screens.
+- **Step 8a — Risk checks, flag reviews, "3 things to know" logic:** built 2026-12-02, waiting for my test confirmation. **Next: Step 8b**, in `main.py`:
+  - **Dashboard (menu 1):** 3 things to know, current cash, runway, this month's revenue and net vs last month, budget status, and the count of open flags.
+  - **Risk & controls (menu 6):** open flags, most serious first, each showing what was found, why it matters and the safeguard. The owner can mark each one Reviewed – OK, Needs action or Dismiss, with a note. Also show the hidden-flag count and any checks that couldn't run.
+  - **Header:** a one-line status, e.g. "1 critical, 6 warnings".
+  - **PLANTED_ISSUES.md:** reword the "Shown in 3 things to know" notes. Riverbend's −29.9% revenue and Nimbus's +12.6%/+11.0% appear on the dashboard's revenue line, not in the 3 things, because those lead with flags.
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -652,3 +655,32 @@ Submit as PDF or Word.
     - **Data needed:** "Limited data" shows with fewer than 3 complete months. With no complete month there's no forecast, and the screen says so.
     - **Burn and runway KPIs:** `statements.kpis(..., cash_position)` takes `forecast.cash_position`, worked out as of the end of the chosen month. Cash isn't known for months before the opening cash date.
     - **Forecast screen (menu 5):** shows the summary and the assumptions every time; the month-by-month table is shown on request, with months marked "below cushion" or "below $0".
+25. **Risk checks and "3 things to know" (Step 8a):**
+    - **Flag fields:**
+      - `id` (check + key; month-based checks include the month)
+      - `check`
+      - `subject` (e.g. a category)
+      - `severity`
+      - `area`
+      - `title`, `found` (with numbers), `why`, `safeguard`
+      - `amount` (dollar size for ranking): burn rate, the cushion shortfall, revenue × the margin gap, the spike increase, the budget variance, the payment amount, the top customer's or vendor's monthly amount, the monthly debt service, or uncategorized spending
+    - **Periods checked:** margins, spikes and budget use the latest complete month. Duplicates, large payments, uncategorized spending, customer and vendor concentration, and DSCR use the lookback months.
+    - **Spikes:** compare against the average of up to 3 complete months before the latest. They apply to cogs, opex, payroll and tax categories. New spending (average $0) can count as a spike.
+    - **Duplicates:** the same description (ignoring capitals and spaces) and the same amount, both money out, within `duplicate_window_days` (inclusive). Transfers are excluded.
+    - **Thresholds:** large payment ≥ threshold. Customer concentration > 25% / > 40%, vendor > 40%, uncategorized > 5%. DSCR < 1.25 / < 1.0. Runway < 6 / < 3.
+    - **DSCR:** uses past debt service; if there is none, it uses the profile's loan payments. With no debt at all, there's no flag.
+    - **Unavailable checks** are listed instead of flagged: margins (no revenue), spikes (no earlier month), budget (no budget), and customer or vendor concentration (no names).
+    - **Areas:**
+      - Financial: runway, cushion, margins, DSCR, customer concentration
+      - Operational: spikes, budget, vendor concentration
+      - Internal Control: duplicates, large payments, uncategorized
+    - **Reviews:** saved in `flag_reviews.json` as `{"reviews": {id: {decision, note, found, title, date}}}`.
+      - "Reviewed – OK" and "Dismiss" hide a flag for as long as its `found` text (its numbers) is unchanged.
+      - "Needs action" keeps it visible.
+      - Each review is logged as `flag_reviewed`.
+    - **3 things to know:**
+      - Flags are ranked critical → warning → info, then by amount, with only one item per subject.
+      - If there's any critical or warning flag: the top flags first, then good news to fill.
+      - Otherwise: "No urgent issues." with the good news first, then info flags.
+      - Good news (largest $ first): revenue up vs last month, cash-flow positive, a margin meeting its target, revenue above budget, every spending category within budget.
+      - The header status comes from `insights.status_text`.
