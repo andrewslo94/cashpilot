@@ -629,3 +629,52 @@ unavailable, because Stripe deposits have no customer names.
   months, so the list stays about things the owner can still act on.
 - **"Unavailable" instead of guessing.** Missing customer names means the check says it can't
   run, rather than showing 0% concentration.
+
+---
+
+## 2026-12-02 - Step 8b: Dashboard, Risk & controls screen, header status
+
+**What I asked the coding agent to do:** Finish Step 8 by building the screens on top of the
+risk checks: the Dashboard with "3 things to know", the Risk & controls screen where I review
+flags, and a one-line status in the header.
+
+**What was built (in `main.py`):**
+- **Header:** now shows a status line on every main-menu screen, e.g. "[WARNING] 5 warnings,
+  1 info (see option 6)" or "[CRITICAL] 1 critical".
+- **Dashboard (menu 1):** leads with the **3 things to know**, each with the numbers behind it.
+  Then "at a glance": current cash, runway, revenue and net cash income vs last month, budget
+  status, and open flags.
+- **Risk & controls (menu 6):**
+  - Lists open flags, most serious first, and says which months were checked and which checks
+    couldn't run (and why).
+  - Choosing a flag shows what was found, why it matters, and what to consider. I can mark it
+    Reviewed – OK, Needs action, or Dismiss, with a note.
+  - Reviewed flags disappear from the list and the header count, and every review appears in
+    the activity history.
+- Two small shared helpers (the revenue line and the budget line) are now used by both the
+  Budget & performance summary and the Dashboard, so they always match.
+- `PLANTED_ISSUES.md` now lists what each sample's dashboard should lead with.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:** The agent ran scripted sessions in a scratch copy:
+- Riverbend's dashboard, marking the duplicate payment Reviewed – OK with a note, and the
+  Repairs spike as Needs action
+- checking the header count and the activity history
+- Brightpath's dashboard (one critical flag plus good news)
+- Nimbus's flag list (with "Couldn't check: customer concentration")
+- a business with only part of a month of data
+
+All matched `PLANTED_ISSUES.md`. It fixed one message ("1 reviewed flag hidden; they come
+back...") and replaced a one-line trick (`next(...)`) with a plain loop that's easier to
+explain.
+
+**Decisions made and why:**
+- **The header status is on every screen,** so the owner always knows if something needs
+  attention without opening the risk screen (spec section 5).
+- **The dashboard starts with 3 things to know,** then about 6 key numbers. Everything else is
+  one choice away (Brain Fry: lead with what matters).
+- **"What to consider", not "what to do".** CashPilot gives decision support, not advice
+  (spec section 2.5).
+- **A review needs one choice and an optional note,** so reviewing is quick but still leaves an
+  audit trail for internal control.

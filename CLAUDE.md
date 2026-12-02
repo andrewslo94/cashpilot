@@ -575,11 +575,10 @@ Submit as PDF or Word.
 - **Step 6b — Budget & performance screens, Settings → Budget, current cash in header:** done 2026-12-02.
 - **Step 7 — Cash forecast & runway:** done 2026-12-02.
 - Step 8 is split (file limit): **8a** = logic layer (`risk.py`, `insights.py`, `tests/test_risk.py`, `tests/test_insights.py`, `storage.py`); **8b** = screens.
-- **Step 8a — Risk checks, flag reviews, "3 things to know" logic:** built 2026-12-02, waiting for my test confirmation. **Next: Step 8b**, in `main.py`:
-  - **Dashboard (menu 1):** 3 things to know, current cash, runway, this month's revenue and net vs last month, budget status, and the count of open flags.
-  - **Risk & controls (menu 6):** open flags, most serious first, each showing what was found, why it matters and the safeguard. The owner can mark each one Reviewed – OK, Needs action or Dismiss, with a note. Also show the hidden-flag count and any checks that couldn't run.
-  - **Header:** a one-line status, e.g. "1 critical, 6 warnings".
-  - **PLANTED_ISSUES.md:** reword the "Shown in 3 things to know" notes. Riverbend's −29.9% revenue and Nimbus's +12.6%/+11.0% appear on the dashboard's revenue line, not in the 3 things, because those lead with flags.
+- **Step 8a — Risk checks, flag reviews, "3 things to know" logic:** done 2026-12-02.
+- **Step 8b — Dashboard, Risk & controls screen, header status:** built 2026-12-02 (`main.py`, `PLANTED_ISSUES.md`), waiting for my test confirmation. **Next: Step 9 — Finance math + Decision lab (+ tests)** in `finance_math.py` and `decisions.py`, plus menu 7 and `decisions.json`. Probably split into 9a (math, decision logic and tests) and 9b (screens). Notes for Step 9:
+  - DSCR is already in `risk.debt_service_coverage`.
+  - TESTING.md scenario 2 needs Nimbus: a $250,000 loan vs a $250,000 equity raise at a $2M pre-money valuation (11.1% dilution).
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -684,3 +683,14 @@ Submit as PDF or Word.
       - Otherwise: "No urgent issues." with the good news first, then info flags.
       - Good news (largest $ first): revenue up vs last month, cash-flow positive, a margin meeting its target, revenue above budget, every spending category within budget.
       - The header status comes from `insights.status_text`.
+26. **Dashboard and Risk screens (Step 8b):**
+    - **Header:** a "Status:" line from the risk checks, with the owner's reviews applied. The marker shows the most serious open level. If the checks can't run, it says why.
+    - **Dashboard (menu 1):**
+      - The 3 things to know, each with its detail line. Good news uses `[OK]`.
+      - At a glance: current cash, runway, revenue vs last month, net cash income vs last month, budget status, and open flag counts.
+      - Figures are for the latest complete month.
+    - **Risk & controls (menu 6):**
+      - Shows what was checked and for which months, the open flag counts, and how many reviewed flags are hidden.
+      - A numbered list, most serious first; flags marked "Needs action" are labeled. Checks that couldn't run are listed under "Couldn't check".
+      - Picking a flag shows its area, what was found, why it matters, what to consider, and any previous review. The owner chooses Reviewed – OK, Needs action, Dismiss, or Back, with an optional note (up to 200 characters).
+    - Shared helpers `revenue_change_text` and `budget_status_text` are used by both the Budget & performance summary and the Dashboard.

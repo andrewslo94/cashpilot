@@ -46,7 +46,7 @@ CashPilot is expected to raise for each one. It also lists the healthy results t
 
 | Check | Result | Flag |
 |---|---|---|
-| Revenue vs last month | Nov $41,138.00 vs Oct $58,644.01 (**-29.9%**) | Shown in "3 things to know" |
+| Revenue vs last month | Nov $41,138.00 vs Oct $58,644.01 (**-29.9%**) | Shown on the dashboard's revenue line (the "3 things to know" lead with the flags) |
 | Net margin | Nov **-16.6%** (negative) | **Net margin below target**: warning (warning because negative) |
 | Budget overrun | Repairs & Maintenance: $3,480.00 vs $250 budget (+1,292%) | **Budget overrun**: warning |
 | Revenue vs budget | Card Sales $34,578.10 vs $48,000 (-28.0%); Delivery App Sales $1,828.12 vs $2,500 (-26.9%) | Status **Under target** in budget vs actual. Cash Deposits (-2.7%) stays On track. |
@@ -61,6 +61,10 @@ CashPilot is expected to raise for each one. It also lists the healthy results t
 | Vendor concentration | Top vendor Sysco = 34.3% of COGS | Below 40% |
 | Debt coverage (DSCR) | About 4.2 | Above 1.25 |
 | Critical flags | None | Riverbend is the "healthy" sample |
+
+**Dashboard "3 things to know" (Step 8):** 1. Net margin below target in Nov 2026, 2. Spending
+spike: Repairs & Maintenance, 3. Gross margin below target in Nov 2026. The Repairs budget
+overrun is left out because the spike already covers Repairs.
 
 ---
 
@@ -93,7 +97,10 @@ CashPilot is expected to raise for each one. It also lists the healthy results t
 | Large payments | AWS bills over $5,000: $6,258.31 (Sep 3), $6,453.40 (Oct 3), $9,640.00 (Nov 3) | **Large payment**: info |
 | Debt coverage | No loans | DSCR shows "No debt" |
 | Customer concentration | Stripe payouts have no counterparty | Not available. The "largest customer leaves" stress test should explain why. |
-| Positive highlight | Revenue Nov $31,081.10, **+12.6%** vs Oct; 11.0% above budget | Shown in "3 things to know" |
+| Positive highlight | Revenue Nov $31,081.10, **+12.6%** vs Oct; 11.0% above budget | Found as good news. +12.6% shows on the dashboard's revenue line. Not in the "3 things to know", which lead with Nimbus's warnings. |
+
+**Dashboard "3 things to know" (Step 8):** 1. Low runway (about 5.0 months), 2. Net margin
+below target in Nov 2026, 3. Cash falls below your safety cushion in Feb 2027.
 
 **Decision Lab test (TESTING.md scenario 2):** compare a $250,000 loan with a $250,000 equity
 raise at a $2,000,000 pre-money valuation. Because Nimbus loses money every month, a loan
@@ -128,6 +135,10 @@ should fail the debt-coverage criteria. Equity means 11.1% dilution ($250,000 / 
 | Vendor concentration | Top vendor 35.8% of COGS (below 40%) |
 | Large payments | None over $5,000 in Sep-Nov |
 | Debt | No loans |
+
+**Dashboard "3 things to know" (Step 8):** 1. [CRITICAL] One customer is 44.8% of revenue:
+Lumen Health Partners, then two pieces of good news: gross margin 83.3% meets the 50% target,
+and cash-flow positive (+$7,723 a month).
 
 **Stress test (TESTING.md scenario 2):** "Largest customer leaves" removes Lumen's $27,000 a
 month. Average net cash flow drops from about +$7,700 to about -$19,300 a month, so runway

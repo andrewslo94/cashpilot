@@ -16,7 +16,8 @@ import sys
 import traceback
 from datetime import date, datetime
 
-from cashpilot import categorizer, forecast, importer, profile, statements, storage
+from cashpilot import (categorizer, forecast, importer, insights, profile, risk, statements,
+                       storage)
 from cashpilot import ui_helpers as ui
 from cashpilot.categorizer import RuleError
 from cashpilot.importer import ImportFileError
@@ -61,12 +62,12 @@ BUSINESS_MENU = [
 ]
 
 MAIN_MENU = [
-    ("1", "Dashboard - 3 things to know", 8),
+    ("1", "Dashboard - 3 things to know", None),
     ("2", "Import transactions", None),
     ("3", "Review uncategorized transactions", None),
     ("4", "Budget & performance (P&L, budget vs actual)", None),
     ("5", "Cash forecast & runway", None),
-    ("6", "Risk & controls check", 8),
+    ("6", "Risk & controls check", None),
     ("7", "Decision lab (capital allocation & funding)", 9),
     ("8", "What-if stress test", 10),
     ("9", "Generate stakeholder report", 11),
@@ -142,7 +143,8 @@ GROUP_ROWS_SHOWN = 10       # transactions shown when one group is opened
 TREND_MONTHS = 12           # months shown on the trend screen
 
 # Plain-text markers for how serious something is (Windows-safe; CLAUDE.md 15.1 #7).
-LEVEL_MARKERS = {"critical": "[CRITICAL]", "warning": "[WARNING]", "ok": "[OK]"}
+LEVEL_MARKERS = {"critical": "[CRITICAL]", "warning": "[WARNING]", "info": "[INFO]",
+                 "ok": "[OK]", "good": "[OK]"}
 PL_LABEL_WIDTH = 30         # width of the label column in the P&L table
 ERROR_LOG = storage.BUSINESSES_DIR / "error_log.txt"
 
@@ -427,7 +429,27 @@ def print_business_header(business):
     print(f"  Current cash:  {ui.format_money(cash)}")
     ui.print_wrapped(describe_transactions(transactions), indent=" " * 17,
                      first_indent="  Transactions:  ")
+    if transactions:
+        ui.print_wrapped(describe_status(business), indent=" " * 17,
+                         first_indent="  Status:        ")
     ui.print_rule("-")
+
+
+def describe_status(business):
+    """The header's one-line status from the risk checks, e.g. "[WARNING] 5 warnings, 1 info"."""
+    try:
+        check, open_flags, _hidden = check_business(business, load_money_data(business))
+    except (StorageError, ProfileError):
+        return "the risk checks can't run (a file is damaged)"
+    if check["month"] is None:
+        return "the risk checks need one complete month of data"
+    counts = insights.flag_counts(open_flags)
+    level = "ok"
+    for severity in risk.SEVERITY_ORDER:          # the most serious level that has a flag
+        if counts[severity]:
+            level = severity
+            break
+    return f"{LEVEL_MARKERS[level]} {insights.status_text(counts)} (see option 6)"
 
 
 def run_main_menu(business):
@@ -443,7 +465,9 @@ def run_main_menu(business):
             return "exit"
         if choice == "12":
             return "switch"
-        if choice == "2":
+        if choice == "1":
+            run_safely(dashboard_screen, business)
+        elif choice == "2":
             run_safely(import_screen, business)
         elif choice == "3":
             run_safely(review_screen, business)
@@ -451,6 +475,8 @@ def run_main_menu(business):
             run_safely(performance_screen, business)
         elif choice == "5":
             run_safely(forecast_screen, business)
+        elif choice == "6":
+            run_safely(risk_screen, business)
         elif choice == "10":
             run_safely(activity_history_screen, business)
         elif choice == "11":
@@ -788,38 +814,45 @@ def print_month_summary(business, data, month, complete):
         print(f"  No transactions in {label}.")
         return
 
-    revenue_text = ui.format_money(pl["revenue"])
-    before = statements.monthly_pl(transactions, types, statements.previous_month(month))
-    if before["transaction_count"]:
-        _difference, pct = statements.change(pl["revenue"], before["revenue"])
-        if pct is not None:
-            revenue_text += (f" ({signed_pct(pct)} vs "
-                             f"{statements.month_label(statements.previous_month(month))})")
-    print(f"  Revenue:          {revenue_text}")
+    print(f"  Revenue:          {revenue_change_text(data, month, pl)}")
     print(f"  Net cash income:  {ui.format_money(pl['net_cash_income'])} "
           f"(net margin {ui.format_pct(pl['net_margin_pct'])})")
     targets = statements.targets_check(pl, business["profile"])
     ui.print_wrapped("; ".join(target_text(row) for row in targets), indent=" " * 20,
                      first_indent="  Margins:          ")
 
-    budget = statements.load_budget(business["folder"], types)
-    if not budget:
-        budget_text = "no budget yet (Settings > Budget)"
-    else:
-        rows = statements.budget_vs_actual(transactions, types, budget, month, data["settings"])
-        over = len([row for row in rows if row["status"] == statements.OVER_BUDGET])
-        under = len([row for row in rows if row["status"] == statements.UNDER_TARGET])
-        if over or under:
-            budget_text = (f"[WARNING] {over} over budget, "
-                           f"{plural(under, 'revenue category', 'revenue categories')} "
-                           "under target")
-        else:
-            budget_text = "[OK] every budgeted category is on track"
-    print(f"  Budget:           {budget_text}")
+    print(f"  Budget:           {budget_status_text(business, data, month)}")
     if pl["uncategorized_in"] or pl["uncategorized_out"]:
         ui.print_wrapped(f"Not included above: uncategorized money "
                          f"{describe_uncategorized(pl)} (sort it with option 3 on the main "
                          "menu).")
+
+
+def revenue_change_text(data, month, pl):
+    """This month's revenue and its change vs last month, e.g. "$41,138 (-29.9% vs Oct 2026)"."""
+    text = ui.format_money(pl["revenue"])
+    previous = statements.previous_month(month)
+    before = statements.monthly_pl(data["transactions"], data["types"], previous)
+    if before["transaction_count"]:
+        _difference, pct = statements.change(pl["revenue"], before["revenue"])
+        if pct is not None:
+            text += f" ({signed_pct(pct)} vs {statements.month_label(previous)})"
+    return text
+
+
+def budget_status_text(business, data, month):
+    """One line about the budget for a month, e.g. "[WARNING] 1 over budget, ..."."""
+    budget = statements.load_budget(business["folder"], data["types"])
+    if not budget:
+        return "no budget yet (Settings > Budget)"
+    rows = statements.budget_vs_actual(data["transactions"], data["types"], budget, month,
+                                       data["settings"])
+    over = len([row for row in rows if row["status"] == statements.OVER_BUDGET])
+    under = len([row for row in rows if row["status"] == statements.UNDER_TARGET])
+    if over or under:
+        return (f"[WARNING] {over} over budget, "
+                f"{plural(under, 'revenue category', 'revenue categories')} under target")
+    return "[OK] every budgeted category is on track"
 
 
 # --- Monthly P&L ----------------------------------------------------------
@@ -1119,6 +1152,153 @@ def print_projection(result):
         print(f"  {statements.month_label(row['month']):<10}"
               f"{ui.format_money(row['cash_in']):>12}{ui.format_money(row['cash_out']):>12}"
               f"{signed_money(row['net']):>12}{ui.format_money(row['ending_cash']):>14}{note}")
+
+
+# ---------------------------------------------------------------------------
+# Risk checks, the dashboard, and the Risk & controls screen
+# ---------------------------------------------------------------------------
+
+def check_business(business, data):
+    """
+    Run every risk check and apply the owner's reviews.
+    Returns (check result, open flags, number of hidden flags).
+    """
+    budget = statements.load_budget(business["folder"], data["types"])
+    check = risk.run_checks(business["profile"], data["transactions"], data["types"], budget,
+                            data["settings"])
+    open_flags, hidden = risk.apply_reviews(check["flags"], risk.load_reviews(business["folder"]))
+    return check, open_flags, hidden
+
+
+def dashboard_screen(business):
+    """The 3 things to know first, then the key numbers at a glance (spec section 5)."""
+    data = load_money_data(business)
+    ui.print_header(f"Dashboard - {business['profile']['business_name']}")
+    if not data["transactions"]:
+        ui.print_wrapped("No transactions yet. Import a bank file (option 2), or load a sample "
+                         "business from the business menu to try CashPilot.")
+        ui.pause()
+        return
+    check, open_flags, _hidden = check_business(business, data)
+    month = check["month"]
+    if month is None:
+        ui.print_wrapped(risk.NEED_DATA_NOTE)
+        print(f"\n  Current cash: {ui.format_money(current_cash_of(business, data))}")
+        ui.pause()
+        return
+
+    budget = statements.load_budget(business["folder"], data["types"])
+    good_news = insights.positives(business["profile"], data["transactions"], data["types"],
+                                   budget, data["settings"])
+    print_three_things(insights.three_things(open_flags, good_news))
+
+    print("\n  At a glance")
+    pl = statements.monthly_pl(data["transactions"], data["types"], month)
+    result = forecast.build_forecast(business["profile"], data["transactions"], data["types"],
+                                     data["settings"])
+    print(f"    Current cash:      {ui.format_money(result['start_cash'])}")
+    if result["runway_months"] is None:
+        print("    Runway:            [OK] cash-flow positive, no runway limit")
+    else:
+        level = forecast.runway_level(result, data["settings"])
+        print(f"    Runway:            {result['runway_months']:.1f} months {LEVEL_MARKERS[level]}")
+    print(f"    Revenue:           {revenue_change_text(data, month, pl)}")
+    before = statements.monthly_pl(data["transactions"], data["types"],
+                                   statements.previous_month(month))
+    net_text = ui.format_money(pl["net_cash_income"])
+    if before["transaction_count"]:
+        net_text += (f" (vs {ui.format_money(before['net_cash_income'])} in "
+                     f"{statements.month_label(before['month'])})")
+    print(f"    Net cash income:   {net_text}")
+    ui.print_wrapped(budget_status_text(business, data, month), indent=" " * 23,
+                     first_indent="    Budget:            ")
+    counts = insights.flag_counts(open_flags)
+    print(f"    Open flags:        {insights.status_text(counts)} (details: option 6)")
+    print(f"\n  Figures are for {statements.month_label(month)}, the latest complete month.")
+    ui.pause()
+
+
+def current_cash_of(business, data):
+    """Current cash for an open business (opening cash + transactions since, no transfers)."""
+    return statements.current_cash(business["profile"], data["transactions"], data["types"])
+
+
+def print_three_things(result):
+    """Print the "3 things to know" list."""
+    print("  3 things to know\n")
+    if result["headline"]:
+        print(f"  [OK] {result['headline']}")
+    for number, item in enumerate(result["items"], start=1):
+        prefix = f"  {number}. {LEVEL_MARKERS[item['level']]} "
+        ui.print_wrapped(item["text"], indent=" " * 7, first_indent=prefix)
+        if item["detail"]:
+            ui.print_wrapped(item["detail"], indent=" " * 7)
+
+
+def risk_screen(business):
+    """List the open flags (most serious first) and let the owner review them one by one."""
+    data = load_money_data(business)
+    while True:
+        check, open_flags, hidden = check_business(business, data)
+        ui.print_header(f"Risk & controls check - {business['profile']['business_name']}")
+        if check["month"] is None:
+            ui.print_wrapped(risk.NEED_DATA_NOTE)
+            ui.pause()
+            return
+        ui.print_wrapped(f"Checked {statements.month_label(check['month'])} (margins, spikes, "
+                         f"budget) and {risk.period_text(check['lookback'])} (payments, "
+                         "concentration, debt coverage), plus your cash forecast.")
+        counts = insights.flag_counts(open_flags)
+        summary = f"Open flags: {insights.status_text(counts)}."
+        if hidden:
+            summary += (f" {plural(hidden, 'reviewed flag')} hidden (a reviewed flag comes "
+                        "back if its numbers change).")
+        print()
+        ui.print_wrapped(summary)
+        print()
+        if not open_flags:
+            print("  [OK] No open flags.")
+        for number, flag in enumerate(open_flags, start=1):
+            status = "  (Needs action)" if flag["review"] else ""
+            prefix = f"  {number:>2}) {LEVEL_MARKERS[flag['severity']]:<11}"
+            ui.print_wrapped(flag["title"] + status, indent=" " * len(prefix),
+                             first_indent=prefix)
+        if check["unavailable"]:
+            print("\n  Couldn't check:")
+            for note in check["unavailable"]:
+                ui.print_wrapped(note, indent="      ", first_indent="    - ")
+        print("\n   0) Back")
+        choice = ui.ask_menu_key([str(n) for n in range(len(open_flags) + 1)])
+        if choice == "0":
+            return
+        run_safely(flag_screen, business, open_flags[int(choice) - 1])
+
+
+def flag_screen(business, flag):
+    """One flag in full: what, why, the safeguard, and the owner's review."""
+    ui.print_header(f"{LEVEL_MARKERS[flag['severity']]} {flag['title']}")
+    print(f"  Area: {flag['area']}\n")
+    for heading, text in (("What was found", flag["found"]), ("Why it matters", flag["why"]),
+                          ("What to consider", flag["safeguard"])):
+        print(f"  {heading}:")
+        ui.print_wrapped(text, indent="    ")
+        print()
+    review = flag["review"]
+    if review:
+        note = f' Note: "{review["note"]}"' if review["note"] else ""
+        ui.print_wrapped(f"Your review: {risk.REVIEW_LABELS[review['decision']]} on "
+                         f"{review['date']}.{note}")
+        print()
+    options = ["Reviewed - OK (hide it)", "Needs action (keep it on the list)",
+               "Dismiss (hide it)", "Back without reviewing"]
+    choice = ui.ask_choice("Your review (q to cancel)", options)
+    if choice == 3:
+        return
+    decision = ["reviewed_ok", "needs_action", "dismissed"][choice]
+    note = ui.ask_text("Note (optional, press Enter to skip)", allow_blank=True, max_length=200)
+    risk.review_flag(business["folder"], flag, decision, note)
+    print(f"  Saved: {risk.REVIEW_LABELS[decision]}.")
+    ui.pause()
 
 
 # ---------------------------------------------------------------------------
