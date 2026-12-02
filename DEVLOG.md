@@ -678,3 +678,63 @@ explain.
   (spec section 2.5).
 - **A review needs one choice and an optional note,** so reviewing is quick but still leaves an
   audit trail for internal control.
+
+---
+
+## 2026-12-02 - Step 9a: Finance math + Decision lab logic
+
+**What I asked the coding agent to do:** Start Step 9, the Decision lab (Feature 6). It was
+split like the earlier steps: 9a is the math and decision logic with tests, and 9b builds the
+screens.
+
+**What was built:**
+- `cashpilot/finance_math.py`: loan payments, amortization schedules, NPV, IRR (found by
+  bisection, using only the standard library), payback, line-of-credit interest, and equity
+  dilution.
+- `cashpilot/decisions.py`:
+  - **Capital allocation:** compare 1 to 4 options. The options are an investment or
+    purchase (paid from cash or with a new loan), a new hire, or paying down an existing
+    loan. Each option gets:
+    - NPV, IRR, and payback
+    - cash after the upfront cost and the lowest cash in the next 12 months
+    - the new runway
+    - a criteria check (NPV above $0, payback within limits, stays above the cushion, and
+      debt coverage if it's paid with a loan)
+  - **Funding comparison:** for one amount, compare a bank loan, a line of credit, and an equity
+    raise, with a plain-English summary of the trade-offs for each.
+  - **Assumptions** are listed for every comparison.
+  - **Saving:** comparisons can be saved to `decisions.json` and are recorded in the activity
+    history.
+- `cashpilot/storage.py` knows the `decisions.json` file.
+- Tests: `tests/test_finance_math.py` (10 known-answer tests) and `tests/test_decisions.py` (22),
+  for 263 in total.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **Textbook answers checked.** The math was checked against known answers before the tests
+  were written: $10,000 at 6% for 12 months = $860.66 a month; the standard $100,000 30-year
+  mortgage = $599.55; NPV matches the annuity formula; and the IRR of paying down Riverbend's
+  7.5% loan is exactly 7.76% a year (7.5% compounded monthly).
+- **Payback rule changed.** The agent noticed that "payback" for a hire with no upfront cost
+  came out as month 0, even when the hire only cost money. It changed the rule: with no upfront
+  cost, payback is the first month the option is actually ahead.
+- **Clearer messages.** Failed affordability checks now state the limit, e.g. "DSCR would be
+  -12.01 (your minimum is 1.25)".
+- **Simpler code.** A few compact Python tricks (`lambda` lists, `next(...)`, `all(...)`) were
+  rewritten as plain loops that are easier to explain.
+
+**Decisions made and why:**
+- **Debt paydown is one extra payment now,** with the same monthly payment, so the loan ends
+  sooner. That makes it comparable with other ways of using the same cash.
+- **NPV doesn't depend on how something is paid for.** NPV, IRR, and payback judge the
+  investment itself, which is standard practice. A loan changes the cash, runway, and debt
+  coverage results instead. This is how a debt-funded option gets the spec's "DSCR stays ≥ 1.25
+  if debt-funded" check.
+- **The ranking label is worded accurately.** The spec says to rank by NPV, but its suggested
+  label says "Ranked by your criteria". The label now reads "Ranked by NPV, with your criteria
+  checked for each. This is decision support, not advice."
+- **Nimbus check (TESTING.md scenario 2).** A $250,000 loan at 9% over 5 years costs $5,190 a
+  month and fails debt coverage, because Nimbus loses money every month. Equity sells 11.1% and
+  extends runway to 9.1 months (vs 8.4 with the loan). CashPilot shows the trade-off; it doesn't
+  pick one.

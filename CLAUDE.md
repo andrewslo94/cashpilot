@@ -576,9 +576,13 @@ Submit as PDF or Word.
 - **Step 7 — Cash forecast & runway:** done 2026-12-02.
 - Step 8 is split (file limit): **8a** = logic layer (`risk.py`, `insights.py`, `tests/test_risk.py`, `tests/test_insights.py`, `storage.py`); **8b** = screens.
 - **Step 8a — Risk checks, flag reviews, "3 things to know" logic:** done 2026-12-02.
-- **Step 8b — Dashboard, Risk & controls screen, header status:** built 2026-12-02 (`main.py`, `PLANTED_ISSUES.md`), waiting for my test confirmation. **Next: Step 9 — Finance math + Decision lab (+ tests)** in `finance_math.py` and `decisions.py`, plus menu 7 and `decisions.json`. Probably split into 9a (math, decision logic and tests) and 9b (screens). Notes for Step 9:
-  - DSCR is already in `risk.debt_service_coverage`.
-  - TESTING.md scenario 2 needs Nimbus: a $250,000 loan vs a $250,000 equity raise at a $2M pre-money valuation (11.1% dilution).
+- **Step 8b — Dashboard, Risk & controls screen, header status:** done 2026-12-02.
+- Step 9 is split (file limit): **9a** = logic layer (`finance_math.py`, `decisions.py`, `tests/test_finance_math.py`, `tests/test_decisions.py`, `storage.py`); **9b** = screens.
+- **Step 9a — Finance math + Decision lab logic:** built 2026-12-02, waiting for my test confirmation. **Next: Step 9b**, the Decision lab screens (menu 7):
+  - **Capital allocation:** add 1–4 options (investment, with an optional loan; new hire, evaluated over `max_payback_months` by default; debt paydown on a profile loan). Then show a side-by-side table, the criteria with [OK]/[X]/N/A, `RANKING_NOTE`, and the assumptions, and offer to save.
+  - **Funding comparison:** ask for the amount, loan rate and term, line-of-credit rate, and pre-money valuation. Show a side-by-side table, the plain-English summaries and the assumptions, and offer to save.
+  - **View saved decisions.**
+  - **Display rules:** show an IRR over 1,000% as "over 1,000%", and a missing IRR or payback as "N/A".
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -694,3 +698,29 @@ Submit as PDF or Word.
       - A numbered list, most serious first; flags marked "Needs action" are labeled. Checks that couldn't run are listed under "Couldn't check".
       - Picking a flag shows its area, what was found, why it matters, what to consider, and any previous review. The owner chooses Reviewed – OK, Needs action, Dismiss, or Back, with an optional note (up to 200 characters).
     - Shared helpers `revenue_change_text` and `budget_status_text` are used by both the Budget & performance summary and the Dashboard.
+27. **Decision lab logic (Step 9a):**
+    - **Debt paydown** = one extra lump-sum payment now (no more than the balance). The monthly payment stays the same, so the loan ends sooner. Its cash flows are the payments no longer needed. Interest saved and months saved come from the two amortization schedules.
+    - **Investment** can be paid from cash or with a new loan for the whole upfront cost. NPV, IRR and payback always use the option's own cash flows, independent of financing. A loan changes:
+      - upfront cash (to $0)
+      - the monthly cash effect (minus the payment)
+      - lowest cash and runway
+      - DSCR after = (average operating income + the option's monthly effect) ÷ (current debt payments + the new payment)
+      - Loan-funded options also get the two §6.7 debt checks: DSCR ≥ `min_dscr`, and the payment ≤ `max_loan_payment_pct_of_inflow` of average monthly revenue.
+    - **New hire:**
+      - Flows are $0 before the start month, then benefit − salary × (1 + burden %), over the months chosen.
+      - Any one-time hiring cost is the upfront cost.
+    - **Payback:** the first month the cumulative flows reach the upfront cost (and are above $0). With no upfront cost, it's the first month the option is ahead. None if that never happens.
+    - **IRR:** bisection on the monthly rate between −99% and +1,000% a month, then annualized. None if NPV doesn't change sign.
+    - **Criteria** (`option_criteria`):
+      - NPV > 0
+      - payback ≤ min(life, `max_payback_months`)
+      - lowest cash ≥ cushion, where lowest cash is the lowest of: cash after the upfront cost, and each month of the 12-month forecast plus the option's flows and loan payments
+      - the debt checks only when loan-funded; otherwise "Not applicable: paid from cash"
+      - Runway after = cash after the upfront cost ÷ the burn from (average net cash flow + monthly effect − loan payment).
+    - **Ranking** is by NPV, as §6A says. The label reads "Ranked by NPV, with your criteria checked for each. This is decision support, not advice." The spec's wording "Ranked by your criteria" didn't match an NPV ranking.
+    - **Funding** (`decisions.starting_point` = the forecast + `risk.debt_service_coverage`; operating inflow = average revenue over the lookback):
+      - **Bank loan:** payment, total interest, DSCR = average operating income ÷ (current debt + payment), the payment-share check, cash + amount, and runway with the payment.
+      - **Line of credit:** interest only, with the same checks.
+      - **Equity:** post-money valuation, % sold, and runway; no debt checks.
+      - Each option gets a plain-English summary ending in "Meets your affordability criteria." or "Does not meet your criteria because: …".
+    - **decisions.json** = `{"decisions": [record, ...]}`. Each record has `type` ("capital" or "funding"), `title`, option summaries, `assumptions`, and `saved_on`. Funding records keep `proposed_loan` {amount, annual_rate_pct, months, monthly_payment} for the reports and the "+2 points" stress test. Saving is logged as `decision_saved` with the title.
