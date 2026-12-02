@@ -11,11 +11,12 @@ Menu items for features that are not built yet are clearly labeled
 "(not built yet)". They never show fake output.
 """
 
+import re
 import sys
 import traceback
 from datetime import date, datetime
 
-from cashpilot import categorizer, importer, profile, storage
+from cashpilot import categorizer, importer, profile, statements, storage
 from cashpilot import ui_helpers as ui
 from cashpilot.categorizer import RuleError
 from cashpilot.importer import ImportFileError
@@ -63,7 +64,7 @@ MAIN_MENU = [
     ("1", "Dashboard - 3 things to know", 8),
     ("2", "Import transactions", None),
     ("3", "Review uncategorized transactions", None),
-    ("4", "Budget & performance (P&L, budget vs actual)", 6),
+    ("4", "Budget & performance (P&L, budget vs actual)", None),
     ("5", "Cash forecast & runway", 7),
     ("6", "Risk & controls check", 8),
     ("7", "Decision lab (capital allocation & funding)", 9),
@@ -79,7 +80,23 @@ SETTINGS_MENU = [
     ("1", "Business profile (name, opening cash, margin targets)", None),
     ("2", "Alert thresholds and assumptions", None),
     ("3", "Loans", None),
-    ("4", "Budget", 6),
+    ("4", "Budget", None),
+    ("0", "Back", None),
+]
+
+PERFORMANCE_MENU = [
+    ("1", "Monthly P&L (profit and loss)", None),
+    ("2", "Budget vs actual", None),
+    ("3", "Margin targets and industry KPIs", None),
+    ("4", "Trend (last 12 months)", None),
+    ("5", "Choose a different month", None),
+    ("0", "Back", None),
+]
+
+BUDGET_MENU = [
+    ("1", "Suggest a budget from your last 3 months (replaces the whole budget)", None),
+    ("2", "Change one category's budget", None),
+    ("3", "Raise or lower the whole budget by a percentage", None),
     ("0", "Back", None),
 ]
 
@@ -122,6 +139,8 @@ HISTORY_PAGE_SIZE = 15
 PROBLEM_ROWS_SHOWN = 25     # rows with problems listed after an import (the rest are counted)
 GROUPS_SHOWN = 20           # uncategorized groups listed at once, biggest first
 GROUP_ROWS_SHOWN = 10       # transactions shown when one group is opened
+TREND_MONTHS = 12           # months shown on the trend screen
+PL_LABEL_WIDTH = 30         # width of the label column in the P&L table
 ERROR_LOG = storage.BUSINESSES_DIR / "error_log.txt"
 
 
@@ -176,9 +195,14 @@ def run_safely(screen, *args):
     return None
 
 
-def plural(count, word):
-    """Write a count with a word: 1 transaction, 5 transactions."""
-    return f"{count:,} {word}" + ("" if count == 1 else "s")
+def plural(count, word, many=None):
+    """
+    Write a count with a word: 1 transaction, 5 transactions. For words that
+    don't just add "s", give the plural too: plural(2, "category", "categories").
+    """
+    if count == 1:
+        return f"{count:,} {word}"
+    return f"{count:,} {many or word + 's'}"
 
 
 def show_not_built(label, build_step):
@@ -369,12 +393,8 @@ def run_business_menu():
 # Main menu (a business is open)
 # ---------------------------------------------------------------------------
 
-def describe_transactions(folder):
+def describe_transactions(transactions):
     """One line about the business's saved transactions, for the header."""
-    try:
-        transactions = storage.load_transactions(folder)
-    except StorageError as error:
-        return f"can't be read. {error}"
     if not transactions:
         return "none yet (choose 2 to import a bank file)"
     dates = [transaction["date"] for transaction in transactions]
@@ -393,9 +413,16 @@ def print_business_header(business):
         print("  ** SIMULATED SAMPLE DATA **")
     template = profile.load_template(current["template_id"])
     print(f"  Template:      {template['name']}")
-    print(f"  Opening cash:  {ui.format_money(current['opening_cash'])} "
-          f"as of {current['opening_cash_date']}")
-    ui.print_wrapped(describe_transactions(business["folder"]), indent=" " * 17,
+    try:
+        transactions = storage.load_transactions(business["folder"])
+    except StorageError as error:
+        ui.print_wrapped(f"can't be read. {error}", indent=" " * 17,
+                         first_indent="  Transactions:  ")
+        ui.print_rule("-")
+        return
+    cash = statements.current_cash(current, transactions, categorizer.category_types(template))
+    print(f"  Current cash:  {ui.format_money(cash)}")
+    ui.print_wrapped(describe_transactions(transactions), indent=" " * 17,
                      first_indent="  Transactions:  ")
     ui.print_rule("-")
 
@@ -417,6 +444,8 @@ def run_main_menu(business):
             run_safely(import_screen, business)
         elif choice == "3":
             run_safely(review_screen, business)
+        elif choice == "4":
+            run_safely(performance_screen, business)
         elif choice == "10":
             run_safely(activity_history_screen, business)
         elif choice == "11":
@@ -645,6 +674,355 @@ def ask_rule_keyword(group, transactions):
 
 
 # ---------------------------------------------------------------------------
+# Budget & performance (P&L, budget vs actual, targets, KPIs, trend)
+# ---------------------------------------------------------------------------
+
+def load_money_data(business):
+    """Load what the money screens need: template, category types, transactions, settings."""
+    template = profile.load_template(business["profile"]["template_id"])
+    return {
+        "template": template,
+        "types": categorizer.category_types(template),
+        "transactions": storage.load_transactions(business["folder"]),
+        "settings": profile.effective_settings(business["profile"], storage.load_config()),
+    }
+
+
+def signed_money(amount):
+    """Money with a + for increases: 1234 -> "+$1,234", -50 -> "-$50"."""
+    text = ui.format_money(amount)
+    return "+" + text if round(amount) > 0 else text
+
+
+def describe_uncategorized(pl):
+    """Uncategorized money in a month, e.g. "out $185" or "in $480, out $50"."""
+    parts = []
+    if pl["uncategorized_in"]:
+        parts.append(f"in {ui.format_money(pl['uncategorized_in'])}")
+    if pl["uncategorized_out"]:
+        parts.append(f"out {ui.format_money(pl['uncategorized_out'])}")
+    return ", ".join(parts)
+
+
+def signed_pct(value):
+    """A percentage change with its sign: 12.34 -> "+12.3%". None -> ""."""
+    return "" if value is None else f"{value:+.1f}%"
+
+
+def ask_month(default, first, last):
+    """Ask for a month written YYYY-MM, between the first and last months of the data."""
+    while True:
+        month = ui.ask_text("Month (YYYY-MM)", default=default, max_length=7)
+        if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month) is None:
+            print("  Please write the month like 2026-11.")
+        elif not first <= month <= last:
+            print(f"  Your data covers {statements.month_label(first)} to "
+                  f"{statements.month_label(last)}. Please choose a month in that range.")
+        else:
+            return month
+
+
+def performance_screen(business):
+    """Budget & performance: a short summary of one month, with details on request."""
+    data = load_money_data(business)
+    transactions = data["transactions"]
+    if not transactions:
+        ui.print_header("Budget & performance")
+        print("  No transactions yet. Import a bank file first (option 2 on the main menu).")
+        ui.pause()
+        return
+    complete = statements.complete_months(transactions)
+    dates = [transaction["date"] for transaction in transactions]
+    first, last = statements.month_of(min(dates)), statements.month_of(max(dates))
+    month = complete[-1] if complete else last
+    screens = {"1": pl_screen, "2": budget_vs_actual_screen, "3": targets_screen,
+               "4": trend_screen}
+    while True:
+        ui.print_header(f"Budget & performance - {business['profile']['business_name']}")
+        print_month_summary(business, data, month, complete)
+        print()
+        ui.print_menu(PERFORMANCE_MENU)
+        choice = ui.ask_menu_key(menu_keys(PERFORMANCE_MENU))
+        if choice == "0":
+            return
+        if choice == "5":
+            try:
+                month = ask_month(month, first, last)
+            except Cancelled:
+                pass                       # keep the month that was showing
+        else:
+            run_safely(screens[choice], business, data, month)
+
+
+def month_note(month, complete):
+    """Say whether the data covers the whole month."""
+    if complete and month == complete[-1]:
+        return "latest complete month"
+    if month in complete:
+        return "complete month"
+    return "partial month: your data doesn't cover all of it"
+
+
+def target_text(row):
+    """One margin vs its target, e.g. "gross 57.7% [X] target 65.0%"."""
+    name = row["label"].split()[0].lower()            # "Gross margin" -> "gross"
+    if row["met"] is None:
+        return f"{name} N/A (no revenue)"
+    mark = "[OK]" if row["met"] else "[X]"
+    return (f"{name} {ui.format_pct(row['actual_pct'])} {mark} "
+            f"target {ui.format_pct(row['target_pct'])}")
+
+
+def print_month_summary(business, data, month, complete):
+    """The few numbers that matter most for one month (summary first, details on request)."""
+    transactions, types = data["transactions"], data["types"]
+    label = statements.month_label(month)
+    print(f"  {label} ({month_note(month, complete)})\n")
+    pl = statements.monthly_pl(transactions, types, month)
+    if pl["transaction_count"] == 0:
+        print(f"  No transactions in {label}.")
+        return
+
+    revenue_text = ui.format_money(pl["revenue"])
+    before = statements.monthly_pl(transactions, types, statements.previous_month(month))
+    if before["transaction_count"]:
+        _difference, pct = statements.change(pl["revenue"], before["revenue"])
+        if pct is not None:
+            revenue_text += (f" ({signed_pct(pct)} vs "
+                             f"{statements.month_label(statements.previous_month(month))})")
+    print(f"  Revenue:          {revenue_text}")
+    print(f"  Net cash income:  {ui.format_money(pl['net_cash_income'])} "
+          f"(net margin {ui.format_pct(pl['net_margin_pct'])})")
+    targets = statements.targets_check(pl, business["profile"])
+    ui.print_wrapped("; ".join(target_text(row) for row in targets), indent=" " * 20,
+                     first_indent="  Margins:          ")
+
+    budget = statements.load_budget(business["folder"], types)
+    if not budget:
+        budget_text = "no budget yet (Settings > Budget)"
+    else:
+        rows = statements.budget_vs_actual(transactions, types, budget, month, data["settings"])
+        over = len([row for row in rows if row["status"] == statements.OVER_BUDGET])
+        under = len([row for row in rows if row["status"] == statements.UNDER_TARGET])
+        if over or under:
+            budget_text = (f"[WARNING] {over} over budget, "
+                           f"{plural(under, 'revenue category', 'revenue categories')} "
+                           "under target")
+        else:
+            budget_text = "[OK] every budgeted category is on track"
+    print(f"  Budget:           {budget_text}")
+    if pl["uncategorized_in"] or pl["uncategorized_out"]:
+        ui.print_wrapped(f"Not included above: uncategorized money "
+                         f"{describe_uncategorized(pl)} (sort it with option 3 on the main "
+                         "menu).")
+
+
+# --- Monthly P&L ----------------------------------------------------------
+
+def print_pl_row(label, now, before, indent=2):
+    """
+    One P&L line: this month, last month, and the change in $ and %.
+    `before` is None when last month has no data.
+    """
+    width = PL_LABEL_WIDTH - (indent - 2)
+    before_text = change_text = pct_text = ""
+    if before is not None:
+        difference, pct = statements.change(now, before)
+        before_text, change_text, pct_text = (ui.format_money(before), signed_money(difference),
+                                               signed_pct(pct))
+    print(" " * indent + label[:width - 1].ljust(width) + f"{ui.format_money(now):>11}"
+          f"{before_text:>11}{change_text:>11}{pct_text:>9}")
+
+
+def print_margin_row(label, now, before, has_before):
+    """A margin line, with the change in percentage points ("pts")."""
+    before_text = ui.format_pct(before) if has_before else ""
+    change_text = f"{now - before:+.1f} pts" if now is not None and before is not None else ""
+    print("  " + label.ljust(PL_LABEL_WIDTH) + f"{ui.format_pct(now):>11}{before_text:>11}"
+          f"{change_text:>11}")
+
+
+def print_pl_section(title, total_key, lines_key, pl, before):
+    """A P&L total followed by its categories, biggest this month first."""
+    print_pl_row(title, pl[total_key], before[total_key] if before else None)
+    now_lines = pl[lines_key]
+    before_lines = before[lines_key] if before else {}
+    names = set(now_lines) | set(before_lines)            # categories in either month
+    for name in sorted(names, key=lambda n: (-now_lines.get(n, 0.0), n)):
+        print_pl_row(name, now_lines.get(name, 0.0),
+                     before_lines.get(name, 0.0) if before else None, indent=6)
+
+
+def pl_screen(business, data, month):
+    """The monthly P&L with last month and the change next to it (spec section 6.2)."""
+    transactions, types = data["transactions"], data["types"]
+    label = statements.month_label(month)
+    ui.print_header(f"Monthly P&L - {label} (cash basis)")
+    pl = statements.monthly_pl(transactions, types, month)
+    if pl["transaction_count"] == 0:
+        print(f"  No transactions in {label}, so there's nothing to show.")
+        ui.pause()
+        return
+    previous = statements.previous_month(month)
+    before = statements.monthly_pl(transactions, types, previous)
+    if before["transaction_count"] == 0:
+        before = None                      # no data for last month: show this month only
+    if month not in statements.complete_months(transactions):
+        ui.print_wrapped(f"Note: your data doesn't cover all of {label}, so this month is "
+                         "incomplete.")
+    heading = [label, statements.month_label(previous), "Change", "%"] if before else [label]
+    print(" " * (PL_LABEL_WIDTH + 2) + "".join(f"{text:>11}" for text in heading[:3])
+          + (f"{heading[3]:>9}" if before else ""))
+
+    print_pl_section("Revenue", "revenue", "revenue_lines", pl, before)
+    print_pl_section("Cost of goods sold (COGS)", "cogs", "cogs_lines", pl, before)
+    print_pl_row("Gross profit", pl["gross_profit"], before["gross_profit"] if before else None)
+    print_margin_row("Gross margin", pl["gross_margin_pct"],
+                     before["gross_margin_pct"] if before else None, before is not None)
+    print_pl_section("Operating expenses", "operating_expenses", "operating_expense_lines",
+                     pl, before)
+    for title, key in (("Operating income", "operating_income"),
+                       ("Debt service (loan payments)", "debt_service"),
+                       ("Net cash income", "net_cash_income")):
+        print_pl_row(title, pl[key], before[key] if before else None)
+    print_margin_row("Net margin", pl["net_margin_pct"],
+                     before["net_margin_pct"] if before else None, before is not None)
+
+    print("\n  Memo: cash that moved but isn't part of operating profit")
+    for title, key in (("Equipment purchases (capex)", "capex"), ("Owner draws", "owner_draws"),
+                       ("Investment & loan money in", "financing_in")):
+        print_pl_row(title, pl[key], before[key] if before else None)
+    if pl["uncategorized_in"] or pl["uncategorized_out"]:
+        ui.print_wrapped(f"Uncategorized, not in the P&L yet: money "
+                         f"{describe_uncategorized(pl)}. Sort it with option 3 on the main menu.")
+    print()
+    ui.print_wrapped("Cash basis: money is counted when it went in or out of the bank. "
+                     "Transfers between your own accounts are left out.")
+    ui.pause()
+
+
+# --- Budget vs actual ------------------------------------------------------
+
+def budget_vs_actual_screen(business, data, month):
+    """Each budgeted category: budget, actual, variance, and status (spec section 6.3)."""
+    label = statements.month_label(month)
+    ui.print_header(f"Budget vs actual - {label}")
+    budget = statements.load_budget(business["folder"], data["types"])
+    if not budget:
+        ui.print_wrapped("No budget yet. Set one up in Settings (option 11), then Budget. "
+                         "CashPilot can suggest one from your last 3 months.")
+        ui.pause()
+        return
+    settings = data["settings"]
+    rows = statements.budget_vs_actual(data["transactions"], data["types"], budget, month,
+                                       settings)
+    over = [row["category"] for row in rows if row["status"] == statements.OVER_BUDGET]
+    under = [row["category"] for row in rows if row["status"] == statements.UNDER_TARGET]
+    if over:
+        ui.print_wrapped("[WARNING] Over budget: " + ", ".join(over))
+    if under:
+        ui.print_wrapped("[WARNING] Revenue under target: " + ", ".join(under))
+    if not over and not under:
+        print("  [OK] Every budgeted category is on track.")
+    ui.print_wrapped(f"(Costs are over budget when more than "
+                     f"{ui.format_value(settings['budget_overrun_pct'])}% over. Revenue is under "
+                     f"target when more than {ui.format_value(settings['revenue_shortfall_pct'])}%"
+                     " below.)")
+    print()
+    print(f"  {'Category':<26}{'Budget':>9}{'Actual':>9}{'Variance':>10}{'%':>9}  Status")
+    section = None
+    for row in rows:
+        row_section = "Revenue" if row["type"] == "revenue" else "Costs"
+        if row_section != section:
+            section = row_section
+            print(f"  -- {section} --")
+        budget_text = "-" if row["budget"] is None else ui.format_money(row["budget"])
+        variance_text = "-" if row["variance"] is None else signed_money(row["variance"])
+        pct_text = signed_pct(row["variance_pct"]) or "-"
+        actual_text = ui.format_money(row["actual"])
+        print(f"  {row['category'][:25]:<26}{budget_text:>9}{actual_text:>9}"
+              f"{variance_text:>10}{pct_text:>9}  {row['status']}")
+    ui.pause()
+
+
+# --- Margin targets and KPIs ---------------------------------------------
+
+def targets_screen(business, data, month):
+    """Gross and net margin against the owner's targets, then the template's industry KPIs."""
+    label = statements.month_label(month)
+    ui.print_header(f"Margin targets and industry KPIs - {label}")
+    pl = statements.monthly_pl(data["transactions"], data["types"], month)
+    if pl["transaction_count"] == 0:
+        print(f"  No transactions in {label}, so there's nothing to show.")
+        ui.pause()
+        return
+    for row in statements.targets_check(pl, business["profile"]):
+        if row["met"] is None:
+            mark, result = "N/A", "no revenue this month"
+        elif row["met"]:
+            mark, result = "[OK]", "meets your target"
+        else:
+            mark, result = "[X]", "below your target"
+        print(f"  {mark:<5} {row['label']:<13}{ui.format_pct(row['actual_pct']):>8}   "
+              f"target {ui.format_pct(row['target_pct'])}: {result}")
+
+    print(f"\n  Industry KPIs ({data['template']['name']})\n")
+    for kpi in statements.kpis(data["transactions"], data["types"], data["template"], month,
+                               data["settings"]):
+        if kpi["value"] is None:
+            value_text = "N/A"
+        elif kpi["unit"] == "$":
+            value_text = ui.format_money(kpi["value"])
+        else:
+            value_text = ui.format_pct(kpi["value"])
+        ui.print_wrapped(f"{kpi['label']}: {value_text}")
+        ui.print_wrapped(kpi["description"], indent="      ")
+        if kpi["note"]:
+            ui.print_wrapped(f"({kpi['note']})", indent="      ")
+        print()
+    ui.pause()
+
+
+# --- Trend -------------------------------------------------------------------
+
+def trend_screen(business, data, month):
+    """Revenue, expenses, and net cash income for up to 12 complete months."""
+    months = [m for m in statements.complete_months(data["transactions"]) if m <= month]
+    months = months[-TREND_MONTHS:]
+    ui.print_header("Trend")
+    if not months:
+        print(f"  There are no complete months up to {statements.month_label(month)} yet.")
+        ui.pause()
+        return
+    rows = statements.trend(data["transactions"], data["types"], months)
+    first, last = statements.month_label(months[0]), statements.month_label(months[-1])
+    positive = len([row for row in rows if row["net_cash_income"] > 0])
+    highest = max(rows, key=lambda row: row["revenue"])
+    lowest = min(rows, key=lambda row: row["revenue"])
+    ui.print_wrapped(f"{first} to {last}: net cash income was positive in {positive} of "
+                     f"{len(rows)} months. Highest revenue: "
+                     f"{statements.month_label(highest['month'])} "
+                     f"({ui.format_money(highest['revenue'])}); lowest: "
+                     f"{statements.month_label(lowest['month'])} "
+                     f"({ui.format_money(lowest['revenue'])}).")
+    print()
+    print(f"  {'Month':<12}{'Revenue':>12}{'Expenses':>12}{'Net cash income':>18}")
+    for row in rows:
+        print(f"  {statements.month_label(row['month']):<12}{ui.format_money(row['revenue']):>12}"
+              f"{ui.format_money(row['expenses']):>12}"
+              f"{ui.format_money(row['net_cash_income']):>18}")
+    count = len(rows)
+    print(f"  {'Average':<12}"
+          f"{ui.format_money(sum(row['revenue'] for row in rows) / count):>12}"
+          f"{ui.format_money(sum(row['expenses'] for row in rows) / count):>12}"
+          f"{ui.format_money(sum(row['net_cash_income'] for row in rows) / count):>18}")
+    print()
+    ui.print_wrapped("Expenses = cost of goods sold + operating expenses + loan payments. "
+                     "Equipment purchases and owner draws aren't included.")
+    ui.pause()
+
+
+# ---------------------------------------------------------------------------
 # Activity history
 # ---------------------------------------------------------------------------
 
@@ -679,7 +1057,7 @@ def activity_history_screen(business):
 # ---------------------------------------------------------------------------
 
 def settings_screen(business):
-    """Settings menu: profile values, thresholds, loans (budget arrives in Step 6)."""
+    """Settings menu: profile values, thresholds, loans, and the budget."""
     while True:
         ui.print_header(f"Settings - {business['profile']['business_name']}")
         ui.print_menu(SETTINGS_MENU)
@@ -693,7 +1071,7 @@ def settings_screen(business):
         elif choice == "3":
             run_safely(loans_screen, business)
         else:
-            show_not_built("Budget", 6)
+            run_safely(budget_screen, business)
 
 
 def display_field(key, value):
@@ -798,6 +1176,127 @@ def loans_screen(business):
                 business["profile"] = profile.remove_loan(business["folder"],
                                                           business["profile"], index)
                 print("  Loan removed.")
+
+
+# ---------------------------------------------------------------------------
+# Settings > Budget
+# ---------------------------------------------------------------------------
+
+def budget_screen(business):
+    """Show the monthly budget and change it: suggest, edit one category, or adjust by %."""
+    data = load_money_data(business)
+    actions = {"1": suggest_budget_screen, "2": edit_budget_screen, "3": adjust_budget_screen}
+    while True:
+        budget = statements.load_budget(business["folder"], data["types"])
+        ui.print_header(f"Budget - {business['profile']['business_name']}")
+        if budget:
+            ui.print_wrapped("Your monthly budget. It applies to every month until you change it.")
+            print()
+            print_budget_table(data["types"], {"Monthly budget": budget})
+        else:
+            print("  No budget yet.")
+        print()
+        ui.print_menu(BUDGET_MENU)
+        choice = ui.ask_menu_key(menu_keys(BUDGET_MENU))
+        if choice == "0":
+            return
+        run_safely(actions[choice], business, data, budget)
+
+
+def print_budget_table(types, columns):
+    """
+    Print budgets side by side, revenue first, in the template's order.
+    `columns` maps a column title to a budget, e.g. {"Now": old, "Suggested": new}.
+    """
+    titles = list(columns)
+    names = [name for name in types if any(name in budget for budget in columns.values())]
+    print(f"  {'':<34}" + "".join(f"{title:>15}" for title in titles))
+    for heading, is_revenue in (("Revenue", True), ("Spending", False)):
+        part = [name for name in names if (types[name] == "revenue") == is_revenue]
+        if not part:
+            continue
+        print(f"  {heading}")
+        for name in part:
+            cells = [ui.format_money(budget[name]) if name in budget else "-"
+                     for budget in columns.values()]
+            print(f"    {name[:30]:<32}" + "".join(f"{cell:>15}" for cell in cells))
+        totals = [ui.format_money(sum(budget.get(name, 0) for name in part))
+                  for budget in columns.values()]
+        print(f"    {'Total ' + heading.lower():<32}" + "".join(f"{cell:>15}" for cell in totals))
+
+
+def suggest_budget_screen(business, data, budget):
+    """Suggest a budget from the average of the last 3 complete months."""
+    months = statements.complete_months(data["transactions"])
+    months = months[-statements.BUDGET_SUGGESTION_MONTHS:]
+    ui.print_header("Suggested budget")
+    if not months:
+        ui.print_wrapped("CashPilot needs at least one complete month of transactions to "
+                         "suggest a budget. You can still enter budgets by hand (option 2).")
+        ui.pause()
+        return
+    first, last = statements.month_label(months[0]), statements.month_label(months[-1])
+    suggested = statements.suggest_budget(data["transactions"], data["types"], months)
+    ui.print_wrapped(f"Each category's average for {first} to {last}, rounded to whole dollars. "
+                     "Equipment purchases are left out because they're one-time.")
+    if len(months) < statements.BUDGET_SUGGESTION_MONTHS:
+        ui.print_wrapped(f"Note: based on only {plural(len(months), 'complete month')}.")
+    print()
+    print_budget_table(data["types"], {"Now": budget, "Suggested": suggested})
+    print()
+    if ui.ask_yes_no("Replace your whole budget with these suggestions?", default=not budget):
+        statements.save_budget(business["folder"], suggested, data["types"],
+                               f"Budget set from the average of {first} to {last} "
+                               f"({plural(len(suggested), 'category', 'categories')})")
+        print("  Saved.")
+    else:
+        print("  Not saved. Your budget didn't change.")
+    ui.pause()
+
+
+def edit_budget_screen(business, data, budget):
+    """Change (or remove) one category's monthly budget."""
+    names = [name for name, type_name in data["types"].items()
+             if type_name in statements.BUDGET_TYPES]
+    labels = [f"{name} ({ui.format_money(budget[name]) if name in budget else 'no budget'})"
+              for name in names]
+    name = names[ui.ask_choice("Which category? (q to cancel)", labels)]
+    amount = ui.ask_float(f"Monthly budget for {name}, $ (0 removes it)", minimum=0,
+                          default=budget.get(name, 0))
+    old_text = ui.format_money(budget[name], cents=True) if name in budget else "no budget"
+    new_text = ui.format_money(amount, cents=True) if amount > 0 else "no budget"
+    if old_text == new_text:
+        print("  No change.")
+        return
+    changed = dict(budget)
+    changed[name] = amount
+    statements.save_budget(business["folder"], changed, data["types"],
+                           f"{name}: {old_text} -> {new_text}")
+    print("  Saved.")
+
+
+def adjust_budget_screen(business, data, budget):
+    """Raise or lower every budget by a percentage (one for revenue, one for spending)."""
+    ui.print_header("Adjust the whole budget")
+    if not budget:
+        ui.print_wrapped("There's no budget to adjust yet. Use option 1 or 2 first.")
+        ui.pause()
+        return
+    ui.print_wrapped("Enter a percentage: 5 raises every budget by 5%, -10 lowers it by 10%.")
+    revenue_pct = ui.ask_float("Change revenue budgets by %", -100, 1000, default=0)
+    spending_pct = ui.ask_float("Change all spending budgets by %", -100, 1000, default=0)
+    adjusted = statements.adjust_budget(budget, data["types"], revenue_pct, spending_pct)
+    print()
+    print_budget_table(data["types"], {"Now": budget, "Adjusted": adjusted})
+    print()
+    if ui.ask_yes_no("Save the adjusted budget?", default=True):
+        statements.save_budget(business["folder"], adjusted, data["types"],
+                               f"Adjusted the budget: revenue {revenue_pct:+g}%, "
+                               f"spending {spending_pct:+g}%")
+        print("  Saved.")
+    else:
+        print("  Not saved. Your budget didn't change.")
+    ui.pause()
 
 
 # ---------------------------------------------------------------------------

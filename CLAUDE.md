@@ -571,10 +571,10 @@ Submit as PDF or Word.
 - **Step 5a — Categorizer (rules engine):** done 2026-12-02.
 - **Step 5b — Categorizing on import + Review uncategorized screen:** done 2026-12-02.
 - Step 6 is split (file limit): **6a** = logic layer (`statements.py`, `tests/test_statements.py`, `tests/fixtures/small_cafe/transactions.csv`); **6b** = interface.
-- **Step 6a — Statements logic (P&L, budgets, targets, trend, KPIs, current cash):** built 2026-12-02, waiting for my test confirmation. **Next: Step 6b**, in `main.py`:
-  - Budget & performance screen (menu 4), with the latest complete month as the default. It shows the P&L with change vs the prior month, budget vs actual, the targets check, the trend (last 12 complete months), and KPIs.
-  - Settings → Budget: suggest from the last 3 complete months, enter by hand, or adjust by %.
-  - Current cash in the main-menu header.
+- **Step 6a — Statements logic (P&L, budgets, targets, trend, KPIs, current cash):** done 2026-12-02.
+- **Step 6b — Budget & performance screens, Settings → Budget, current cash in header:** built 2026-12-02, waiting for my test confirmation. **Next: Step 7 — Cash forecast & runway (+ tests)** in `forecast.py`, plus the menu 5 screen. Step 7 must also:
+  - calculate the `monthly_burn` and `runway_months` KPIs; `statements.kpis` currently says "Shown on the cash forecast screen, which is built in Step 7"
+  - confirm the "about" numbers in PLANTED_ISSUES.md: Nimbus runway 5.0 months and the month of its cushion breach; Riverbend runway about 65 months; the Riverbend and Brightpath cushions
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -624,3 +624,17 @@ Submit as PDF or Word.
       - Average daily revenue = the month's revenue ÷ its calendar days.
       - Top customer share uses the last `forecast_lookback_months` ending at the chosen month.
       - The burn and runway KPIs say "shown on the cash forecast screen (Step 7)" until Step 7 calculates them.
+23. **Budget & performance screens (Step 6b):**
+    - **Header:** shows current cash (the opening balance when there are no transactions yet).
+    - **Budget & performance (menu 4):**
+      - Opens on the latest complete month. If no month is complete, it uses the latest month and labels it partial.
+      - It starts with a short summary: revenue vs last month, net cash income and margin, margins vs targets ([OK]/[X]), budget status ([OK]/[WARNING]), and a note about any uncategorized money left out.
+      - Options 1–4 show the details. Option 5 changes the month (typed YYYY-MM, within the data's range).
+    - **P&L:** shows this month, last month, the $ change and the % change (margins change in percentage points). Categories from either month are listed, biggest first, followed by the memo lines and, if needed, a partial-month note.
+    - **Budget vs actual:** starts with [WARNING]/[OK] summary lines and the thresholds in use. The category column fits the longest template name (25 characters).
+    - **Trend:** up to 12 complete months ending at the chosen month, with a one-line summary (how many months had positive net cash income, highest and lowest revenue) and an average row.
+    - **Settings → Budget:**
+      - "Suggest" replaces the whole budget. It shows Now vs Suggested and defaults to yes only when there's no budget yet.
+      - "Change one category": entering 0 removes that budget.
+      - "Adjust by %" takes one % for revenue and one for spending, with a preview before saving.
+      - Every save is logged as `budget_saved`.

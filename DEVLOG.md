@@ -463,3 +463,55 @@ transactions are left out of the P&L, which settled how they are handled.
   become an $833-a-month spending allowance.
 - **Exactly 10% over budget is still "On track";** only more than 10% is flagged. This follows
   the spec's "greater than" rule, and a test checks it.
+
+---
+
+## 2026-12-02 - Step 6b: Budget & performance screens
+
+**What I asked the coding agent to do:** Finish Step 6: build the screens for the P&L, budget
+vs actual, targets, KPIs and trend; the budget editor in Settings; and show current cash in
+the main-menu header.
+
+**What was built (all in `main.py`):**
+- **Header:** now shows **current cash**: the opening balance plus everything since, leaving
+  out transfers between your own accounts.
+- **Budget & performance (menu 4):**
+  - It opens on the latest complete month with a five-line summary: revenue vs last month,
+    net cash income, margins vs targets, budget status, and any uncategorized money left out.
+  - Details are one choice away:
+    - **Monthly P&L,** with last month and the change in $ and % next to each line
+    - **Budget vs actual,** with a warning line naming anything over budget or under target
+    - **Margin targets and industry KPIs,** each with a plain-English explanation
+    - **Trend** for the last 12 months, with a one-line summary and averages
+  - Any month in the data can be chosen.
+- **Settings → Budget:** get a suggested budget from the last 3 months (shown next to the
+  current one before replacing it), change one category, or raise or lower everything by a
+  percentage (previewed before saving). Every change is recorded in the activity history.
+- `statements.py`: one note was reworded so it doesn't print with nested parentheses.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:** The agent ran scripted sessions in a scratch copy:
+- every screen for Riverbend, Nimbus, and Brightpath
+- choosing a different month, including invalid ones
+- suggesting, editing, and adjusting a budget
+- a new business with no transactions
+
+The numbers on screen matched the answer key (for example -29.9%, 57.7%, -16.6%, +1,292% for
+repairs, 44.8% for Lumen). It fixed:
+- Category names were cut off in the budget table ("Ingredients & Suppli"). The column now
+  fits the longest name in any template.
+- "uncategorized money in $0" was shown when there was none. Only the parts that exist are
+  shown now.
+- "18 categorys" became "18 categories".
+- A note printed with nested parentheses.
+
+**Decisions made and why:**
+- **Summary first.** The Budget & performance screen opens with five lines that answer "how
+  did this month go?" The full P&L and tables are one choice away (Brain Fry: summary first,
+  details on request).
+- **Change vs last month on every P&L line,** so the owner sees what moved without comparing
+  two screens.
+- **Previews before saving.** Replacing or adjusting a budget always shows old and new side by
+  side first, because it changes every month's comparison.
+- **Plain-text markers** ([OK], [X], [WARNING]) so the screens work on Windows terminals too.

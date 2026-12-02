@@ -509,7 +509,7 @@ def kpis(transactions, types, template, month, settings):
             note = (f"{name}, {month_label(lookback[0])} to {month_label(lookback[-1])}"
                     if name else "Needs customer names (the counterparty column) in your data.")
         elif kind in ("monthly_burn", "runway_months"):
-            note = "Shown on the cash forecast screen (built in Step 7)."
+            note = "Shown on the cash forecast screen, which is built in Step 7."
         results.append({"label": kpi["label"], "description": kpi["description"],
                         "value": value, "unit": unit, "note": note})
     return results
