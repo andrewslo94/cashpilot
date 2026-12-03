@@ -845,3 +845,67 @@ the current pace, and can be saved for reports.
   LEASE, or COWORKING, using the same matching rule as the categorizer.
 - **Brightpath (TESTING.md scenario 2).** Losing Lumen turns +$7,723 a month into -$19,277, so
   runway is 8.9 months: below the cushion in Mar 2027 and out of cash in Aug 2027.
+
+---
+
+## 2026-12-02 - Step 11a: Charts + HTML stakeholder reports (logic)
+
+**What I asked the coding agent to do:** Start Step 11, the stakeholder reports (Feature 8). It
+was split like the earlier steps: 11a builds the charts and the reports with tests, and 11b
+adds the menu and the committed sample reports.
+
+**What was built:**
+- `cashpilot/charts.py`:
+  - **Four seaborn charts:** revenue vs expenses by month; the 12-month cash forecast with the
+    cushion line; where the money went this month; and budget vs actual.
+  - **Readable:** each has a title, axis labels, dollar labels like "$25K", and
+    colorblind-friendly colors.
+  - **Built into the page:** each chart is turned into text (base64) so it can sit inside the
+    HTML file.
+- `cashpilot/reports.py`: builds three reports as single, self-contained HTML files that work
+  offline and can be emailed:
+  - **Owner report:** 3 things to know, P&L, budget vs actual, cash forecast, open risk flags,
+    and saved decisions and scenarios.
+  - **Lender report:** business overview, revenue and operating cash flow trend, existing debt
+    and DSCR, cash cushion, standard stress tests, and whether a saved proposed loan could be
+    paid.
+  - **Investor / board report:** 3 things to know, revenue growth and gross margin, burn rate
+    and runway, key metrics, top risks, use of funds, and the outlook.
+  - **Every report has:** the business name, report date, data range, "Prepared with CashPilot
+    — figures are cash-basis...", the assumptions, and the disclaimer. Sample businesses get a
+    "SIMULATED SAMPLE DATA" banner.
+- Tests: `tests/test_charts.py` (6) and `tests/test_reports.py` (10), for 298 in total. They
+  build all 3 reports for all 3 sample businesses (the spec's Definition of Done) and check:
+  - the required parts are in every report
+  - no internet links or scripts
+  - the planted numbers appear in the right report
+  - names with special characters are shown safely
+  - saving the file and logging it
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:** The agent looked at the charts as images, and rendered the reports
+to images with macOS Quick Look, to check how they really look. It fixed:
+- **Empty header bars.** Two-column fact tables showed an empty grey header bar; they now have
+  no header row.
+- **Cramped table cells.** The stress-test tables repeated "No limit (cash-flow positive)" in
+  narrow cells; they now say "no limit" or "8.9 mo".
+- **A failed edit.** One edit didn't apply because the file had an actual "→" character rather
+  than the escape code the agent searched for. It noticed the error, checked the file, and
+  made the edit correctly.
+
+**Decisions made and why:**
+- **One file per report.** Charts are embedded as text and the styling is inside the page. An
+  owner can email a single file to a lender, and it opens anywhere with no internet (spec
+  Feature 8).
+- **Each report fits its reader.**
+  - The lender report leads with debt coverage and stress tests.
+  - The investor report leads with growth and runway.
+  - The owner report leads with what needs attention.
+  - All three start with the most important facts (Brain Fry principle).
+- **The lender report runs standard stress tests even if none were saved,** because a lender
+  will always ask "what if revenue drops?"
+- **A saved proposed loan is recalculated with today's data,** so the lender sees whether the
+  business can pay it now, not when the comparison was saved.
+- **All text from the data is escaped,** so an unusual business or vendor name can never break
+  the page.
