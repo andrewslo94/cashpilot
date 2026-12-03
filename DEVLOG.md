@@ -1087,3 +1087,88 @@ typing commands in a terminal, for my demo and for anyone who downloads it.
 - **Interrupted setups are retried.** A small marker file is written only after a complete
   install, so a setup that's interrupted (say, by losing internet) is retried next time instead
   of leaving a broken setup.
+
+## 2026-12-03 - Decision: build a windowed app (Steps 14-20)
+
+**What happened:** I showed CashPilot to my professor. He thought it covers a real business
+need, but that a small coffee shop owner might not get over the hurdle of learning a terminal
+tool. I asked the coding agent whether a windowed app was possible and what else would make
+CashPilot easier to use.
+
+**What the agent suggested:** a windowed app built with tkinter (part of Python's standard
+library, so no new packages), plus 8 usability fixes:
+1. Pages named after an owner's questions ("How am I doing?", "Will I run out of cash?", "What
+   needs my attention?", "Can I afford it?", "What if...?", "Share").
+2. A 3-question setup: business name, type of business, today's bank balance. Everything else
+   uses defaults and moves to Settings.
+3. Importing with a file picker and a "match your columns" step for real bank files (different
+   column names, separate Debit/Credit columns).
+4. A traffic-light home screen with plain sentences and a button for the next step.
+5. "What's this?" explanations next to every finance term.
+6. A transactions table where any category can be changed.
+7. A simple "Can I afford it?" check, with the full Decision lab under Advanced.
+8. A "Monthly check-in" checklist: import, sort, review, report.
+
+**Decisions made and why:**
+- **Build it, in 7 phases (Steps 14-20), within one week.** Steps 14-18 are essential.
+- **All 8 usability fixes.**
+- **Keep the terminal version** (`python main.py`) as an advanced mode. It's finished and
+  tested.
+- **My condition: every core feature must still be in the windowed app**, not only in the
+  terminal. The agent mapped all 8 features to windowed pages (CLAUDE.md section 15.1, #34).
+- **The calculations stay in `cashpilot/`** with tests. The windows only display results, the
+  same rule `main.py` follows. This is the payoff of keeping the math separate from the menus.
+- **This replaces the earlier decision** (in the launcher entry above) to stay a terminal app.
+  The professor's feedback changed the trade-off.
+- **One hurdle stays:** the owner still needs Python installed. A one-click installer would
+  need PyInstaller, which isn't an allowed package.
+
+## 2026-12-03 - Step 14a: Home-screen logic and the glossary
+
+**What I asked the coding agent to do:** Start the windowed app. The agent split phase 1 into
+14a (the new logic, with tests) and 14b (the window), to keep each step small.
+
+**What was built:**
+- `cashpilot/insights.py`, two new functions for the home screen:
+  - `health_cards()` returns four traffic-light cards, each answering an owner's question in
+    plain sentences, with a level and a page to open next:
+    - "Will I run out of cash?": cash, runway, and the safety cushion
+    - "Am I making money?": the latest month's result and margins vs targets
+    - "Am I on budget?": the biggest differences
+    - "What needs my attention?": the open flags
+  - `next_steps()` gives a short to-do list for the monthly routine: import newer data, sort
+    uncategorized transactions, look at warnings, set a budget, share a report. Only the top
+    3 are shown.
+- `cashpilot/glossary.py` (new): plain-English meanings of 43 finance terms for the "What's
+  this?" buttons, from revenue and gross margin to DSCR, NPV, IRR, and post-money valuation.
+- `tests/test_insights.py`: 21 new tests. `tests/test_glossary.py` (new): 6 tests.
+  329 tests pass in total.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **Sentences in the wrong order.** Nimbus's cash card first said cash runs out in May 2027,
+  then that it drops below the cushion in Feb 2027. The agent reordered them by time.
+- **Misleading word.** The flag step said "warnings" even when one was critical. It now says
+  "things that need your attention".
+- **Checked against the answer key.** The cards' numbers were compared with
+  `expected_totals.json` and PLANTED_ISSUES.md:
+  - Riverbend: 57.7% and -16.6% margins
+  - Nimbus: 5.0-month runway, below the cushion in Feb 2027, Cloud Hosting $2,864 over budget
+  - Brightpath: one customer at 44.8%
+  The sample tests read those numbers straight from the answer key.
+- **Testing the test.** The agent pretended `config.json` changed the cash cushion to 3 months
+  and confirmed the glossary test fails, so the explanations can't silently go out of date.
+
+**Decisions made and why:**
+- **Cards use the same levels as the risk checks,** so the home screen and "What needs my
+  attention?" never disagree. Nimbus's cash card is amber (5 months), not red, matching its
+  runway warning.
+- **Card levels:** "none" means there's no complete month of data yet. Each such card says
+  so and points to Import.
+- **"Am I making money?" is green only when** you made money and both margins meet their
+  targets. Otherwise it's amber, and the detail line explains why.
+- **An "import newer data" step** appears when the transactions are more than 31 days old.
+  It's never shown for sample businesses, which can't get newer data.
+- **Default numbers in the glossary say "by default",** because the owner can change them,
+  and a test checks they match `config.json`.

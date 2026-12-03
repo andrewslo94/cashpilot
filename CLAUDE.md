@@ -504,8 +504,18 @@ Full accrual accounting and balance sheet; accounts receivable/payable aging and
 | 11 | Feature 8: charts + HTML reports (+ tests); generate sample_reports/ | charts.py, reports.py |
 | 12 | Polish & QA: full test run, TESTING.md, README, menu polish, fresh-clone check, public GitHub repo | README.md, TESTING.md |
 | 13 | Help me draft submission materials (§14.3) from DEVLOG.md and TESTING.md | — |
+| 14a | Windowed app, phase 1 logic: home-screen health cards and next steps; plain-English glossary (+ tests) | insights.py, glossary.py, tests |
+| 14b | Windowed app, phase 1 window: app window, start screen (sample / open / 3-question setup), home screen (+ tests) | app.py, gui/*.py, tests/test_gui.py |
+| 15 | Phase 2: Import with a file picker and column matching (importer aliases, Debit/Credit columns, manual mapping) (+ tests) | importer.py, gui |
+| 16 | Phase 3: Transactions table, change any category, review uncategorized, "What's this?" help (+ tests) | categorizer.py, gui |
+| 17 | Phase 4: "How am I doing?" (P&L, budget vs actual, trend, KPIs, budget editor) and "Will I run out of cash?" (forecast, chart, assumptions, table) | gui |
+| 18 | Phase 5: "What needs my attention?" (flags + reviews), "Share" (reports), activity history | gui |
+| 19 | Phase 6: "Can I afford it?" (simple), Advanced decision lab and funding comparison, "What if…?" (presets + custom), Settings (profile, loans, thresholds) | gui |
+| 20 | Phase 7: monthly check-in checklist; launchers open the windowed app; README, TESTING.md, DEVLOG, memo updates; screenshots | README.md, TESTING.md, launchers |
 
 Note: in Step 1, menu items for unbuilt features must clearly say "Not built yet" — no fake buttons or fake output.
+
+**Windowed app priority (decided 2026-12-03, one week left):** Steps 14–18 are essential. Step 19 can be simplified if time runs short, but every core feature must still be reachable in the windowed app (§15.1 #34).
 
 ---
 
@@ -593,6 +603,8 @@ Submit as PDF or Word.
   6. fill in the DEVLOG "What I checked, tested, or changed myself" lines
 - **Step 13 — Submission drafts:** drafted 2026-12-03 in `submission/SUBMISSION_DRAFT.md`, with all five §14.4 items: the project link, the Strategic Impact Memo (about 775 words), the evidence of testing, the AI Use Memo, and the contribution note. Every **[BRACKETED]** item is for me to fill in: names, a specific Brain Fry idea, what I checked myself, and my reflection. **Still to decide:** whether `submission/` goes in the public repo.
 - **Double-click launchers (requested extra):** built 2026-12-03, waiting for my test confirmation. Files: `Start CashPilot.command` (Mac, executable) and `Start CashPilot.bat` (Windows, CRLF), plus a README section. The Mac one was tested from a fresh copy (first run sets up, second run starts straight away). The Windows one couldn't be run on a Mac, so it's untested.
+- **Windowed app (Steps 14–20), decided 2026-12-03:** after showing the app, my professor said a small coffee shop owner might not get over the learning hurdle of a terminal tool. I chose to build a windowed version with the 8 usability fixes, keep the terminal version as an advanced mode, and finish within one week (by about 2026-12-10). Every core feature must work in the windowed app too (§15.1 #34).
+  - **Step 14a — Health cards, next steps, glossary:** built 2026-12-03, waiting for my test confirmation.
 - **Rubric checklist (§14.6) status:**
   - **Done:** purpose & user shown in the app and README; ≥3 connected actions; uses data; lasting output; ≥2 rules; foreseeable problems handled; tests plus TESTING.md (screenshots still to add); only stdlib + pandas + seaborn; sample data and sample reports included; disclaimer and assumptions shown.
   - **Still open:** the public GitHub repo with the fresh-clone check from GitHub (items 2–4 above), and DEVLOG completeness (item 6 above).
@@ -810,3 +822,46 @@ Submit as PDF or Word.
     - **What both do:** go to the folder the launcher is in; if `.venv/.cashpilot-installed` is missing, create `.venv` (Mac `python3`, Windows `py -3` or `python`) and `pip install -r requirements.txt`, then write the marker (an interrupted install is simply retried next time); then run `main.py`. The window stays open at the end.
     - **No setup needed:** the launchers use `.venv`'s Python directly, so nothing has to be activated.
     - **README:** has an "Or start with a double-click" section, with what to do if Gatekeeper, a lost executable bit, or Windows SmartScreen blocks the launcher.
+34. **Windowed app (decided 2026-12-03, Steps 14–20):**
+    - **Why:** my professor's feedback was that a small coffee shop owner might not get over the learning hurdle of a terminal tool.
+    - **Toolkit:** tkinter/ttk from the standard library (no new packages). Charts are the existing seaborn PNGs shown in the window.
+    - **Two ways to run it:** `python app.py` starts the windowed app. `python main.py` stays as the terminal version ("advanced mode"), unchanged. Step 20 points the double-click launchers at the windowed app.
+    - **Architecture:** a new `gui/` package holds windows only. All calculations stay in `cashpilot/` with tests, and the windows call the same functions as `main.py`. Any new logic a window needs goes into `cashpilot/` with tests first (as in Step 14a).
+    - **The 8 usability fixes:**
+      1. pages named after the owner's questions
+      2. a 3-question setup (name, type of business, today's bank balance; everything else defaults and moves to Settings)
+      3. import with a file picker and column matching (other column names, Debit/Credit columns)
+      4. a traffic-light home screen with next steps
+      5. "What's this?" explanations (`cashpilot/glossary.py`)
+      6. a transactions table where any category can be changed
+      7. a simple "Can I afford it?" with the full Decision lab under Advanced
+      8. a monthly check-in checklist
+    - **Feature parity (required): every core feature works in the windowed app.**
+      | Core feature | Windowed page | Step |
+      |---|---|---|
+      | 1 Business setup | Start screen (sample / open / 3-question setup); Settings (profile, loans, thresholds) | 14b, 19 |
+      | 2 Import & categorize | Import (file picker, column matching); Transactions (review uncategorized, rules, change any category) | 15, 16 |
+      | 3 Budget & performance | How am I doing? (P&L, budget vs actual, trend, KPIs, budget editor) | 17 |
+      | 4 Forecast & runway | Will I run out of cash? (summary, chart, assumptions, month-by-month table) | 17 |
+      | 5 Risk & controls | What needs my attention? (flags with what/why/what to consider; review buttons) | 18 |
+      | 6 Decision lab | Can I afford it? (simple) + Advanced (1–4 options, funding comparison, saved decisions) | 19 |
+      | 7 Stress test | What if…? (8 presets, custom, saved scenarios) | 19 |
+      | 8 Reports | Share (owner, lender, investor; open in browser) | 18 |
+      | Cross-cutting | Home (health cards, 3 things to know, next steps), Activity history, disclaimer on the start screen | 14b, 18 |
+    - **Display:** colors always come with words (Critical / Warning / Info / Good), never color alone, so it's readable for colorblind users. No emoji are needed in the window.
+    - **Limit:** the owner still needs Python installed. A one-click installer would need PyInstaller, which isn't an allowed package (§10).
+35. **Home-screen logic and glossary (Step 14a):**
+    - **`insights.health_cards(profile, transactions, types, budget, settings, open_flags)`** returns 4 cards, in order: cash, profit, budget, attention.
+      - Each card is {`key`, `title` (the owner's question), `level`, `headline`, `detail`, `action` (the page to open: import, cash, performance, budget, attention)}.
+      - Levels are `insights.CARD_LEVELS`: critical, warning, info, good, none. "none" means no complete month yet; that card says "Not enough data yet." and points to Import.
+      - **Cash:** level = the more serious of `forecast.runway_level` and `forecast.cushion_level` (the same rules as the flags, so Nimbus is amber at 5.0 months). The sentences go in time order: the cushion, then the month cash runs out, then a "rough guide" note with fewer than 3 complete months.
+      - **Profit:** the latest complete month's net cash income and margins vs targets. Green only if net ≥ $0 and both margins meet their targets; otherwise amber. It notes when uncategorized money isn't counted.
+      - **Budget:** "No budget yet." (none) points to the budget page. Otherwise the over-budget and under-target rows, biggest $ difference first, at most 3 listed.
+      - **Attention:** open flags after reviews; the level is the most serious one. It names the top flag and how many are marked "Needs action".
+    - **`insights.next_steps(profile, transactions, budget, open_flags, today)`** returns up to 3 {`text`, `action`} steps, in this order:
+      - import (no transactions; no complete month; or data more than 31 days old, never for samples)
+      - sort uncategorized (action `transactions`)
+      - look at critical and warning flags
+      - set a budget
+      - share a report (action `share`; needs a complete month)
+    - **`cashpilot/glossary.py`:** `TERMS` {key: {term, meaning}} with 43 entries. `explain(name)` and `entry(name)` accept "Cash cushion", "cash-cushion" or "cash_cushion" and raise KeyError for an unknown term. `all_terms()` is sorted by name. Each meaning is ≤ 400 characters and matches the §6 formulas. Default numbers say "by default", and `tests/test_glossary.py` checks them against `config.json`.

@@ -14,13 +14,30 @@ How the 3 items are chosen:
 
 Each item is a dictionary with: level ("critical", "warning", "info", or
 "good"), text (one line), and detail (the flag's numbers, or None).
+
+This file also builds the windowed app's home screen (Step 14a):
+  - health_cards(): four traffic-light cards that answer an owner's
+    questions ("Will I run out of cash?", "Am I making money?", ...) in plain
+    sentences, each with a page to open next.
+  - next_steps(): a short to-do list for the monthly routine (import, sort,
+    review, budget, share).
 """
 
-from cashpilot import forecast, risk, statements
+from datetime import date, timedelta
+
+from cashpilot import categorizer, forecast, risk, statements
 from cashpilot.statements import month_label
 
 ITEM_COUNT = 3
 NO_URGENT_ISSUES = "No urgent issues."
+
+# Card levels, most serious first. "none" means there isn't enough data yet.
+GOOD = "good"
+NONE = "none"
+CARD_LEVELS = [risk.CRITICAL, risk.WARNING, risk.INFO, GOOD, NONE]
+
+NEXT_STEP_COUNT = 3       # show only a few next steps (the Brain Fry principle)
+STALE_DATA_DAYS = 31      # data older than this suggests importing the latest bank file
 
 
 def positives(profile, transactions, types, budget, settings):
@@ -127,3 +144,232 @@ def status_text(counts):
     if counts[risk.INFO]:
         parts.append(f"{counts[risk.INFO]} info")
     return ", ".join(parts) if parts else "No open flags"
+
+
+# ---------------------------------------------------------------------------
+# Home screen: health cards (windowed app, Step 14a)
+#
+# Each card is a dictionary with:
+#   key       "cash", "profit", "budget", or "attention"
+#   title     the owner's question, e.g. "Will I run out of cash?"
+#   level     "critical", "warning", "info", "good", or "none" (not enough data)
+#   headline  one plain sentence with the answer
+#   detail    one or two sentences with the numbers behind it
+#   action    the page to open next: "import", "cash", "performance",
+#             "budget", or "attention"
+# The levels follow the same rules as the risk checks, so the home screen
+# and "What needs my attention?" never disagree.
+# ---------------------------------------------------------------------------
+
+def plural(count, word, many=None):
+    """A count with a word: 1 month, 5 months, plural(2, "category", "categories")."""
+    if count == 1:
+        return f"{count:,} {word}"
+    return f"{count:,} {many or word + 's'}"
+
+
+def make_card(key, title, level, headline, detail, action):
+    """One health card (fields described above)."""
+    return {"key": key, "title": title, "level": level, "headline": headline,
+            "detail": detail, "action": action}
+
+
+def waiting_card(key, title):
+    """A card for when there isn't a complete month of transactions yet."""
+    return make_card(key, title, NONE, "Not enough data yet.",
+                     "Import at least one complete month of bank transactions to see this.",
+                     "import")
+
+
+def more_serious(first, second):
+    """The more serious of two levels ("ok" counts as good)."""
+    first = GOOD if first == "ok" else first
+    second = GOOD if second == "ok" else second
+    return min(first, second, key=CARD_LEVELS.index)
+
+
+def cash_card(profile, transactions, types, settings, month):
+    """Will I run out of cash? Uses the cash forecast's runway and cushion."""
+    title = "Will I run out of cash?"
+    if month is None:
+        cash = statements.current_cash(profile, transactions, types)
+        return make_card("cash", title, NONE, f"{risk.money(cash)} in the bank.",
+                         "Import at least one complete month of bank transactions to see how "
+                         "long it will last.", "import")
+    result = forecast.build_forecast(profile, transactions, types, settings)
+    cash, runway = result["start_cash"], result["runway_months"]
+    if cash <= 0:
+        headline = f"Your cash is at {risk.money(cash)}."
+    elif runway is None:
+        headline = f"{risk.money(cash)} in the bank, and more is coming in than going out."
+    else:
+        headline = (f"{risk.money(cash)} in the bank: about {runway:.1f} months at your "
+                    "current pace.")
+
+    cushion = risk.money(result["cushion"])
+    # In time order: the cushion first, then running out.
+    if result["below_cushion_now"]:
+        sentences = [f"It's already below your safety cushion of {cushion}."]
+    elif result["cushion_breach"] is not None:
+        sentences = [f"It falls below your safety cushion of {cushion} in "
+                     f"{month_label(result['cushion_breach']['month'])}."]
+    else:
+        sentences = [f"It stays above your safety cushion of {cushion} for the next "
+                     f"{plural(len(result['months']), 'month')}."]
+    if result["zero_cash"] is not None:
+        sentences.append(f"At this pace, it runs out in "
+                         f"{month_label(result['zero_cash']['month'])}.")
+    if result["limited_data"]:
+        months = len(statements.complete_months(transactions))
+        sentences.append(f"This is based on only {plural(months, 'complete month')}, so treat "
+                         "it as a rough guide.")
+
+    level = more_serious(forecast.runway_level(result, settings), forecast.cushion_level(result))
+    return make_card("cash", title, level, headline, " ".join(sentences), "cash")
+
+
+def profit_card(profile, transactions, types, month):
+    """Am I making money? The latest complete month's net cash income and margins."""
+    title = "Am I making money?"
+    if month is None:
+        return waiting_card("profit", title)
+    label = month_label(month)
+    pl = statements.monthly_pl(transactions, types, month)
+    net = pl["net_cash_income"]
+    if net >= 0:
+        headline = f"You made {risk.money(net)} in {label} after costs and loan payments."
+    else:
+        headline = f"You lost {risk.money(-net)} in {label} after costs and loan payments."
+
+    gross, net_margin = pl["gross_margin_pct"], pl["net_margin_pct"]
+    gross_target = profile["target_gross_margin_pct"]
+    net_target = profile["target_net_margin_pct"]
+    if gross is None:
+        detail = f"There was no revenue in {label}, so margins can't be worked out."
+        meets_targets = False
+    else:
+        detail = (f"Gross margin {gross:.1f}% (your target: {gross_target:g}%). "
+                  f"Net margin {net_margin:.1f}% (your target: {net_target:g}%).")
+        meets_targets = gross >= gross_target and net_margin >= net_target
+    if pl["uncategorized_in"] or pl["uncategorized_out"]:
+        detail += " Uncategorized transactions aren't counted until you sort them."
+
+    level = GOOD if net >= 0 and meets_targets else risk.WARNING
+    return make_card("profit", title, level, headline, detail, "performance")
+
+
+def budget_card(transactions, types, budget, settings, month):
+    """Am I on budget? The latest complete month compared with the budget."""
+    title = "Am I on budget?"
+    if month is None:
+        return waiting_card("budget", title)
+    if not budget:
+        return make_card("budget", title, NONE, "No budget yet.",
+                         "CashPilot can suggest one from your recent months. It takes about a "
+                         "minute.", "budget")
+    label = month_label(month)
+    rows = statements.budget_vs_actual(transactions, types, budget, month, settings)
+    over = [row for row in rows if row["status"] == statements.OVER_BUDGET]
+    under = [row for row in rows if row["status"] == statements.UNDER_TARGET]
+    if not over and not under:
+        return make_card("budget", title, GOOD, f"On budget in {label}.",
+                         "Every category you budgeted for was on track.", "budget")
+
+    parts = []
+    if over:
+        parts.append(plural(len(over), "category", "categories") + " over budget")
+    if under:
+        parts.append("revenue below budget")
+    headline = f"{' and '.join(parts).capitalize()} in {label}."
+
+    # The biggest differences first, in dollars.
+    problems = sorted(over + under, key=lambda row: -abs(row["variance"]))
+    sentences = [f"{row['category']}: {risk.money(abs(row['variance']))} "
+                 f"{'over' if row['status'] == statements.OVER_BUDGET else 'under'} budget."
+                 for row in problems[:ITEM_COUNT]]
+    if len(problems) > ITEM_COUNT:
+        sentences.append(f"And {len(problems) - ITEM_COUNT} more.")
+    return make_card("budget", title, risk.WARNING, headline, " ".join(sentences), "budget")
+
+
+def attention_card(open_flags, month):
+    """What needs my attention? The open risk flags (after the owner's reviews)."""
+    title = "What needs my attention?"
+    if month is None:
+        return waiting_card("attention", title)
+    if not open_flags:
+        return make_card("attention", title, GOOD, "Nothing needs your attention right now.",
+                         "Every check passed, or you've already reviewed what it found.",
+                         "attention")
+    flags = risk.sort_flags(open_flags)
+    counts = flag_counts(flags)
+    if counts[risk.CRITICAL] or counts[risk.WARNING]:
+        headline = f"{plural(len(flags), 'thing')} to look at: {status_text(counts)}."
+    else:
+        headline = f"Nothing urgent: {plural(len(flags), 'item')} to glance at when you have time."
+    detail = f"Most important: {flags[0]['title']}."
+    marked = [flag for flag in flags
+              if (flag.get("review") or {}).get("decision") == "needs_action"]
+    if marked:
+        detail += f" You marked {len(marked)} as \"Needs action\"."
+    return make_card("attention", title, flags[0]["severity"], headline, detail, "attention")
+
+
+def health_cards(profile, transactions, types, budget, settings, open_flags):
+    """
+    The home screen's four cards, in this order: cash, profit, budget,
+    attention. `open_flags` comes from risk.apply_reviews(), so flags the
+    owner has already reviewed don't count.
+    """
+    month = statements.latest_complete_month(transactions)
+    return [cash_card(profile, transactions, types, settings, month),
+            profit_card(profile, transactions, types, month),
+            budget_card(transactions, types, budget, settings, month),
+            attention_card(open_flags, month)]
+
+
+# ---------------------------------------------------------------------------
+# Home screen: next steps (the monthly routine)
+#
+# Each step is {"text": one sentence, "action": the page to open}, in this
+# order: import, sort uncategorized, look at flags, set a budget, share. Only
+# the first NEXT_STEP_COUNT are returned, so the owner sees a short list.
+# ---------------------------------------------------------------------------
+
+def next_steps(profile, transactions, budget, open_flags, today=None, count=NEXT_STEP_COUNT):
+    """What the owner could do next, most useful first (rules above)."""
+    if not transactions:
+        return [{"text": "Import your bank transactions: download a CSV file from your bank's "
+                         "website, then choose Import.", "action": "import"}]
+    today = today or date.today()
+    steps = []
+    has_month = statements.latest_complete_month(transactions) is not None
+    last_date = max(transaction["date"] for transaction in transactions)
+    if not has_month:
+        steps.append({"text": "Import more transactions: CashPilot needs at least one complete "
+                              "month to check your numbers.", "action": "import"})
+    elif (not profile.get("is_sample")
+          and date.fromisoformat(last_date) + timedelta(days=STALE_DATA_DAYS) < today):
+        steps.append({"text": f"Your transactions end on {last_date}. Import your latest bank "
+                              "file to bring your numbers up to date.", "action": "import"})
+
+    uncategorized = len([transaction for transaction in transactions
+                         if transaction["category"] == categorizer.UNCATEGORIZED])
+    if uncategorized:
+        they = "it counts" if uncategorized == 1 else "they count"
+        steps.append({"text": f"Sort {plural(uncategorized, 'uncategorized transaction')} so "
+                              f"{they} in your numbers.", "action": "transactions"})
+
+    urgent = [flag for flag in open_flags if flag["severity"] in (risk.CRITICAL, risk.WARNING)]
+    if urgent:
+        need = "needs" if len(urgent) == 1 else "need"
+        steps.append({"text": f"Look at the {plural(len(urgent), 'thing')} that {need} your "
+                              "attention.", "action": "attention"})
+
+    if has_month and not budget:
+        steps.append({"text": "Set a monthly budget: CashPilot can suggest one from your recent "
+                              "months.", "action": "budget"})
+    if has_month:
+        steps.append({"text": "Make a report to share with your bank, investors, or advisors.",
+                      "action": "share"})
+    return steps[:count]
