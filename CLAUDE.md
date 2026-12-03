@@ -582,10 +582,15 @@ Submit as PDF or Word.
 - **Step 9b — Decision lab screens:** done 2026-12-02.
 - **Step 10 — What-if stress test:** done 2026-12-02.
 - Step 11 is split (file limit): **11a** = `charts.py`, `reports.py`, `tests/test_charts.py`, `tests/test_reports.py`; **11b** = the menu and the sample reports.
-- **Step 11a — Charts + HTML report building:** built 2026-12-02, waiting for my test confirmation. **Next: Step 11b:**
-  - **Menu 9** in `main.py`: choose the audience, generate the report, show where it was saved, and offer to open it in the browser with the standard-library `webbrowser` module. `ReportError` needs a friendly message.
-  - **`scripts/generate_sample_reports.py`:** loads the samples in a temporary folder, saves Nimbus's $250k loan-vs-equity comparison and Brightpath's "largest customer leaves" scenario, then writes `sample_reports/riverbend_coffee_owner.html`, `nimbus_labs_investor.html` and `brightpath_agency_lender.html`, which get committed.
-  - **Disclaimer text:** `main.DISCLAIMER` could reuse `reports.DISCLAIMER` so the wording lives in one place.
+- **Step 11a — Charts + HTML report building:** done 2026-12-02.
+- **Step 11b — Report menu + committed sample reports:** built 2026-12-02 (`main.py`, `scripts/generate_sample_reports.py`, `tests/test_reports.py`, plus the generated `sample_reports/`), waiting for my test confirmation. **All 8 features are now built.** **Next: Step 12 — Polish & QA:**
+  - full test run
+  - `README.md` (all of §11.4, including the CSV format, "Try it in 2 minutes", the sample reports, both scripts, and the roadmap)
+  - `TESTING.md` (the §11.2 scenarios with expected vs actual, and which screenshots to take)
+  - menu polish
+  - a fresh-clone check of the README steps
+  - making the GitHub repo public (I do the git and GitHub steps)
+  - I still need to fill in the DEVLOG "What I checked" lines
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -773,3 +778,15 @@ Submit as PDF or Word.
       - **Investor:** 3 things to know; revenue growth (vs last month, and the trailing 3 months vs the 3 before; needs 6 months) and gross margin for the last 3 months, with a chart; burn rate, runway & outlook (with the forecast chart); key metrics (template KPIs, including burn and runway); top risks (up to 5 critical or warning flags); use of funds (saved Decision lab records).
       - **Saving:** `generate_report` saves to `businesses/<slug>/reports/<YYYY-MM-DD>_<audience>.html` (same-day files are replaced) and logs `report_generated`. Without a complete month it raises `ReportError`; an unknown audience raises `ValueError`.
     - **Look:** emoji badges are used in HTML only (⚠ Critical/Warning, ℹ Info, ✅ Good/OK, ❌ Not met). Two-column label tables have no header row. Table cells show runway as "8.9 mo" or "no limit".
+31. **Report menu and sample reports (Step 11b):**
+    - **Menu 9:** choose Owner, Lender, Investor/board, or All three.
+      - Reports are saved in the business's `reports/` folder (a same-day file is replaced), and the screen shows the path from the CashPilot folder.
+      - It then offers to open them in the browser (default yes), using the standard-library `webbrowser` module.
+      - A `ReportError` gets a friendly message.
+      - `reports` is imported inside `report_screen`, not at the top of main.py, because the chart libraries add about 0.6 seconds to startup.
+      - `main.DISCLAIMER` keeps its own copy of the wording, and a test checks it matches `reports.DISCLAIMER`.
+    - **`scripts/generate_sample_reports.py`** writes `sample_reports/riverbend_coffee_owner.html`, `nimbus_labs_investor.html` and `brightpath_agency_lender.html`.
+      - It uses a fixed date (2026-12-01) and temporary business folders.
+      - It first saves example records: Riverbend's capital comparison (espresso machine, weekend barista, loan paydown) and its "Revenue −20%" scenario; Nimbus's $250k loan vs equity at a $2M pre-money valuation; and Brightpath's "largest customer leaves".
+      - The files use LF line endings and come out identical on a rerun with the same library versions.
+      - Tests check that the script writes all three and that the committed files exist and are complete.

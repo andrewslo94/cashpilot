@@ -12,6 +12,7 @@ Run all tests with:   python -m unittest discover tests
 """
 
 import shutil
+import sys
 import tempfile
 import unittest
 from datetime import date
@@ -20,8 +21,14 @@ from pathlib import Path
 from cashpilot import categorizer, decisions, reports, scenarios, storage
 from cashpilot import profile as prof
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT / "scripts"))     # to import the sample-report script
+import generate_sample_reports as sample_script       # noqa: E402
+
 TODAY = date(2026, 12, 3)
-FIXTURE_FOLDER = Path(__file__).resolve().parent / "fixtures" / "small_cafe"
+FIXTURE_FOLDER = PROJECT_ROOT / "tests" / "fixtures" / "small_cafe"
+SAMPLE_REPORT_NAMES = ["riverbend_coffee_owner.html", "nimbus_labs_investor.html",
+                       "brightpath_agency_lender.html"]
 
 
 def settings_and_types(folder):
@@ -158,6 +165,38 @@ class TestSavingAndSafety(unittest.TestCase):
     def test_unknown_audience(self):
         with self.assertRaises(ValueError):
             reports.build_report(self.make_business("Test Cafe"), "press", TODAY)
+
+
+class TestSampleReportFiles(unittest.TestCase):
+    """The reports in sample_reports/ that are committed for the professor."""
+
+    def test_disclaimer_wording_matches_the_app(self):
+        import main        # main.py only starts the app when it's run, not when imported
+        self.assertEqual(main.DISCLAIMER, "DISCLAIMER: " + reports.DISCLAIMER)
+
+    def test_script_writes_one_report_per_sample(self):
+        with tempfile.TemporaryDirectory() as temp:
+            paths = sample_script.generate_sample_reports(Path(temp))
+            self.assertEqual([path.name for path in paths], SAMPLE_REPORT_NAMES)
+            riverbend, nimbus, brightpath = [path.read_text(encoding="utf-8") for path in paths]
+        for page in (riverbend, nimbus, brightpath):
+            self.assertIn("2026-12-01", page)                      # the fixed report date
+            self.assertIn(reports.SAMPLE_LABEL, page)
+        self.assertIn("Second espresso machine", riverbend)       # saved comparison
+        self.assertIn("Revenue -20%", riverbend)                  # saved scenario
+        self.assertIn("11.1% of the company", nimbus)             # loan vs equity
+        self.assertIn("Lumen Health Partners", brightpath)
+        self.assertIn("-$19,277", brightpath)
+
+    def test_committed_sample_reports_are_present_and_complete(self):
+        for name in SAMPLE_REPORT_NAMES:
+            with self.subTest(report=name):
+                path = PROJECT_ROOT / "sample_reports" / name
+                self.assertTrue(path.exists(), "Run: python scripts/generate_sample_reports.py")
+                page = path.read_text(encoding="utf-8")
+                self.assertIn(reports.SAMPLE_LABEL, page)
+                self.assertIn(reports.DISCLAIMER, page)
+                self.assertIn("data:image/png;base64,", page)
 
 
 if __name__ == "__main__":

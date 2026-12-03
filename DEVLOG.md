@@ -909,3 +909,49 @@ to images with macOS Quick Look, to check how they really look. It fixed:
   business can pay it now, not when the comparison was saved.
 - **All text from the data is escaped,** so an unusual business or vendor name can never break
   the page.
+
+---
+
+## 2026-12-02 - Step 11b: Report menu + committed sample reports
+
+**What I asked the coding agent to do:** Finish Step 11: make the reports available from the
+menu, and commit one finished sample report per sample business for the professor.
+
+**What was built:**
+- **Generate stakeholder report (menu 9)** in `main.py`:
+  - Choose the owner, lender, or investor/board report, or all three.
+  - The reports are saved in the business's `reports/` folder and recorded in the activity
+    history.
+  - CashPilot shows where each report was saved and offers to open it in the web browser.
+  - A business without a full month of data gets a clear message instead.
+- `scripts/generate_sample_reports.py`:
+  - It loads the three samples into a temporary folder, so my own businesses aren't touched.
+  - It saves the Decision lab and what-if examples from TESTING.md.
+  - It writes `sample_reports/riverbend_coffee_owner.html`, `nimbus_labs_investor.html`, and
+    `brightpath_agency_lender.html`.
+- 3 new tests (301 in total) check:
+  - the script makes all three reports with the expected content
+  - the committed sample reports exist and are complete
+  - the disclaimer in the app matches the one in the reports, word for word
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **Fast startup.** Loading the chart libraries would add about 0.6 seconds to every CashPilot
+  start, so the report code now loads only when menu 9 is opened.
+- **Readable file paths.** The saved report's full file path was long and wrapped mid-name. It
+  now shows the short form, starting at the CashPilot folder.
+- **Repeatable sample reports.** The agent checked that running the script twice gives
+  byte-for-byte identical files, and ran menu 9 in a scratch copy for "All three", a single
+  report, and a business with no complete month.
+
+**Decisions made and why:**
+- **One report per sample is committed,** each matching a TESTING.md scenario:
+  - the owner report for Riverbend (normal use)
+  - the investor report for Nimbus (low runway and the funding comparison)
+  - the lender report for Brightpath (customer concentration and the "largest customer leaves"
+    stress test)
+- **The sample reports use a fixed date** (2026-12-01, the day after the sample data ends), so
+  they don't change every time the script runs.
+- **"Open in your browser now?" defaults to yes,** because seeing the report is the point, but
+  the file path is always shown too.

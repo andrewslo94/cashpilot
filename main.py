@@ -14,6 +14,7 @@ Menu items for features that are not built yet are clearly labeled
 import re
 import sys
 import traceback
+import webbrowser
 from datetime import date, datetime
 
 from cashpilot import (categorizer, decisions, forecast, importer, insights, profile, risk,
@@ -43,6 +44,7 @@ INTENDED_USER = (
     "bank data but no finance staff."
 )
 
+# The same wording as reports.DISCLAIMER (a test checks they match).
 DISCLAIMER = (
     "DISCLAIMER: CashPilot provides decision support based on your data and "
     "stated assumptions. It is not financial, legal, or tax advice. Consult a "
@@ -72,7 +74,7 @@ MAIN_MENU = [
     ("6", "Risk & controls check", None),
     ("7", "Decision lab (capital allocation & funding)", None),
     ("8", "What-if stress test", None),
-    ("9", "Generate stakeholder report", 11),
+    ("9", "Generate stakeholder report", None),
     ("10", "Activity history (audit log)", None),
     ("11", "Settings (profile, budget, thresholds)", None),
     ("12", "Switch business", None),
@@ -101,6 +103,16 @@ STRESS_MENU = ([(str(number), label, None)
                   ("10", "View saved scenarios", None),
                   ("0", "Back", None)])
 PRESET_KEYS = {str(number): key for number, key in enumerate(scenarios.PRESETS, start=1)}
+
+REPORT_MENU = [
+    ("1", "Owner report: 3 things to know, P&L, budget, cash, risks, saved decisions", None),
+    ("2", "Lender report: debt coverage, cash cushion, stress tests, a proposed loan", None),
+    ("3", "Investor / board report: growth, margins, burn and runway, metrics, risks", None),
+    ("4", "All three", None),
+    ("0", "Back", None),
+]
+REPORT_AUDIENCES = {"1": ["owner"], "2": ["lender"], "3": ["investor"],
+                    "4": ["owner", "lender", "investor"]}
 
 PERFORMANCE_MENU = [
     ("1", "Monthly P&L (profit and loss)", None),
@@ -504,6 +516,8 @@ def run_main_menu(business):
             run_safely(decision_lab_screen, business)
         elif choice == "8":
             run_safely(stress_test_screen, business)
+        elif choice == "9":
+            run_safely(report_screen, business)
         elif choice == "10":
             run_safely(activity_history_screen, business)
         elif choice == "11":
@@ -1802,6 +1816,54 @@ def saved_scenarios_screen(business):
         print_scenario(record, record["assumptions"])
         print(f"\n  Saved on {record['saved_on']}.")
         ui.pause()
+
+
+# ---------------------------------------------------------------------------
+# Stakeholder reports
+# ---------------------------------------------------------------------------
+
+def display_path(path):
+    """A file's location, shortened to start at the CashPilot folder when it's inside it."""
+    try:
+        return str(path.relative_to(storage.PROJECT_ROOT))
+    except ValueError:            # the file is somewhere else: show the full location
+        return str(path)
+
+
+def report_screen(business):
+    """Make an HTML report for the owner, a lender, or investors, and offer to open it."""
+    # Loaded here rather than at the top: the chart libraries take about half a
+    # second to load, so CashPilot starts faster if they wait until needed.
+    from cashpilot import reports
+
+    ui.print_header(f"Generate stakeholder report - {business['profile']['business_name']}")
+    ui.print_wrapped("Each report is one web page (HTML) you can open in any browser, print, or "
+                     "email. It includes charts, the assumptions behind the numbers, and the "
+                     "disclaimer.")
+    print()
+    ui.print_menu(REPORT_MENU)
+    choice = ui.ask_menu_key(menu_keys(REPORT_MENU))
+    if choice == "0":
+        return
+    paths = []
+    try:
+        for audience in REPORT_AUDIENCES[choice]:
+            print(f"  Making the {reports.AUDIENCES[audience].lower()}...")
+            paths.append(reports.generate_report(business["folder"], audience))
+    except reports.ReportError as error:
+        print("\n  That report couldn't be made:")
+        ui.print_wrapped(str(error), indent="    ")
+        ui.pause()
+        return
+    print("\n  Saved:")
+    for path in paths:
+        ui.print_wrapped(display_path(path), indent="      ", first_indent="    - ")
+    print()
+    if ui.ask_yes_no("Open in your web browser now?", default=True):
+        for path in paths:
+            webbrowser.open(path.as_uri())     # as_uri() turns the path into file:///...
+        print("  Opened. If nothing appears, open the file above from your Finder or Explorer.")
+    ui.pause()
 
 
 # ---------------------------------------------------------------------------
