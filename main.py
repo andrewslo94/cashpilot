@@ -7,8 +7,10 @@ main.py only shows menus, asks questions, and displays results. All rules and
 calculations live in the cashpilot/ package, so they can be tested on their
 own, separate from the menus.
 
-Menu items for features that are not built yet are clearly labeled
-"(not built yet)". They never show fake output.
+The menus follow the owner's monthly routine (spec section 2.3): set up ->
+import -> budget & performance -> cash forecast -> risk check -> decision lab
+-> stress test -> stakeholder reports. Every screen runs through run_safely(),
+so a mistake or a damaged file shows a friendly message instead of a crash.
 """
 
 import re
@@ -53,9 +55,9 @@ DISCLAIMER = (
 
 # ---------------------------------------------------------------------------
 # Menu definitions
-# Each item is (key the user types, label, build step or None).
-# A step number means the feature is not built yet and will arrive in that
-# step. None means the item works now.
+# Each item is (key the user types, label, None). The third value was a build
+# step number while CashPilot was being built (ui.print_menu labels a number
+# "(not built yet)"); every feature is built now, so it is always None.
 # ---------------------------------------------------------------------------
 
 BUSINESS_MENU = [
@@ -245,13 +247,6 @@ def plural(count, word, many=None):
     return f"{count:,} {many or word + 's'}"
 
 
-def show_not_built(label, build_step):
-    """Tell the user honestly that a feature isn't built yet."""
-    ui.print_header(label)
-    print(f"  Not built yet. This feature is planned for build Step {build_step}.")
-    ui.pause()
-
-
 # ---------------------------------------------------------------------------
 # Welcome screen and business menu
 # ---------------------------------------------------------------------------
@@ -264,6 +259,9 @@ def show_welcome():
     ui.print_wrapped(INTENDED_USER)
     print()
     ui.print_wrapped(DISCLAIMER)
+    print()
+    ui.print_wrapped("New here? Choose 3 below to load a sample business and try every "
+                     "feature with simulated data. Type q at any question to go back.")
     ui.print_rule("=")
 
 
@@ -344,7 +342,8 @@ def create_business_screen():
 
     templates = profile.list_templates()
     print("\n  Which industry template fits best?")
-    template_id = templates[ui.ask_choice("Template", [t["name"] for t in templates])]["template_id"]
+    choice = ui.ask_choice("Template", [template["name"] for template in templates])
+    template_id = templates[choice]["template_id"]
     template = profile.load_template(template_id)
     ui.print_wrapped(template["description"], indent="    ")
     targets = template["default_targets"]
@@ -356,7 +355,8 @@ def create_business_screen():
                                default=date.today().isoformat())
 
     print("\n  Targets and safety limits (suggested values come from the template):")
-    gross = ui.ask_float("Target gross margin, %", 0, 100, default=targets["target_gross_margin_pct"])
+    gross = ui.ask_float("Target gross margin, %", 0, 100,
+                         default=targets["target_gross_margin_pct"])
     net = ui.ask_float("Target net margin, %", 0, 100, default=targets["target_net_margin_pct"])
     settings = {key: ask_setting(key, config[key])
                 for key in ("min_cash_cushion_months", "default_discount_rate",
@@ -522,9 +522,6 @@ def run_main_menu(business):
             run_safely(activity_history_screen, business)
         elif choice == "11":
             run_safely(settings_screen, business)
-        else:
-            _key, label, build_step = next(item for item in MAIN_MENU if item[0] == choice)
-            show_not_built(label, build_step)
 
 
 # ---------------------------------------------------------------------------

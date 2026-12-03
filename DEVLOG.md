@@ -955,3 +955,59 @@ menu, and commit one finished sample report per sample business for the professo
   they don't change every time the script runs.
 - **"Open in your browser now?" defaults to yes,** because seeing the report is the point, but
   the file path is always shown too.
+
+---
+
+## 2026-12-03 - Step 12: Polish & QA (README, TESTING, final checks)
+
+**What I asked the coding agent to do:** Polish and check the finished app:
+- run all the tests
+- write the README and TESTING.md the rubric requires
+- tidy the menus
+- check that a fresh download of the project works by following the README
+
+**What was built or changed:**
+- `README.md`: everything the rubric asks for:
+  - the problem and the intended user, and the feature list
+  - setup and run steps for **Mac and Windows**
+  - a **"Try it in 2 minutes"** walkthrough with the sample businesses
+  - the **CSV format** for importing my own bank data
+  - how to run the tests, the project structure, assumptions and limitations, the roadmap,
+    and the disclaimer
+- `TESTING.md`: the testing evidence. It has a table of the 302 automated tests, then the three
+  rubric scenarios. For each check it gives the steps, expected result, actual result,
+  pass/fail, and the screenshot file name to take:
+  - Riverbend normal use
+  - Nimbus and Brightpath
+  - six problem cases
+- `main.py`:
+  - removed the leftover "not built yet" code now that every feature works
+  - added a welcome-screen hint ("New here? Choose 3 to load a sample business...")
+  - wrapped the last two over-long lines
+- `tests/fixtures/zero_revenue_month.csv` and one new test: a month with costs but no sales, to
+  demonstrate the rubric's "zero-revenue month" problem case (margins show N/A, no crash).
+  302 tests in total.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **Fresh-clone check passed.** The agent cloned the repository into an empty folder, made a new
+  virtual environment, ran `pip install -r requirements.txt` from the README, and ran the tests
+  (all passed) and the app (it worked).
+- **Every scenario passed in the app.** It ran all three TESTING.md scenarios in a scratch copy
+  and recorded what the app actually showed. Every result matched the answer key, for example
+  money in $947,387.73 and out $902,549.61 on import, a 57.7% gross margin, Nimbus's loan DSCR
+  of -12.01, and -$19,277 a month if Brightpath loses Lumen.
+- **No crashes.** None of the problem cases crashed.
+- **Accurate wording.** It corrected two TESTING.md entries to quote the app exactly instead of
+  paraphrasing it, and made one README sentence match the spec.
+
+**Decisions made and why:**
+- **"Actual" means what the app really showed.** The TESTING.md "actual" column records what the
+  app displayed on 2026-12-03, quoted wherever possible, and I confirm each one when I take its
+  screenshot. The evidence should match what the app really shows.
+- **The README is written for someone who has never seen the project,** like the professor
+  cloning it, with exact commands for both Mac and Windows and a 2-minute tour that shows every
+  feature using the sample businesses.
+- **The zero-revenue problem case gets its own small file,** so I can show it live in the app,
+  not only in a test.

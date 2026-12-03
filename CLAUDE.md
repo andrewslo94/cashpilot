@@ -583,14 +583,18 @@ Submit as PDF or Word.
 - **Step 10 — What-if stress test:** done 2026-12-02.
 - Step 11 is split (file limit): **11a** = `charts.py`, `reports.py`, `tests/test_charts.py`, `tests/test_reports.py`; **11b** = the menu and the sample reports.
 - **Step 11a — Charts + HTML report building:** done 2026-12-02.
-- **Step 11b — Report menu + committed sample reports:** built 2026-12-02 (`main.py`, `scripts/generate_sample_reports.py`, `tests/test_reports.py`, plus the generated `sample_reports/`), waiting for my test confirmation. **All 8 features are now built.** **Next: Step 12 — Polish & QA:**
-  - full test run
-  - `README.md` (all of §11.4, including the CSV format, "Try it in 2 minutes", the sample reports, both scripts, and the roadmap)
-  - `TESTING.md` (the §11.2 scenarios with expected vs actual, and which screenshots to take)
-  - menu polish
-  - a fresh-clone check of the README steps
-  - making the GitHub repo public (I do the git and GitHub steps)
-  - I still need to fill in the DEVLOG "What I checked" lines
+- **Step 11b — Report menu + committed sample reports:** done 2026-12-02. All 8 features are built.
+- **Step 12 — Polish & QA:** built 2026-12-03 (`README.md`, `TESTING.md`, `main.py`, `tests/fixtures/zero_revenue_month.csv`, `tests/test_statements.py`), waiting for my test confirmation. 302 tests pass, including on a fresh `git clone` with a new venv and `pip install -r requirements.txt`. The three rubric scenarios were run in the app, with the results recorded in TESTING.md. **What's left for me:**
+  1. commit Step 12
+  2. create the **public** GitHub repo and push
+  3. ~~replace `YOUR-USERNAME` in README's clone command~~ done: the repo is https://github.com/andrewslo94/cashpilot
+  4. clone from GitHub into a new folder and follow the README exactly (rubric §14.3)
+  5. take the 21 screenshots listed in TESTING.md §6, put them in `screenshots/`, and uncomment the image lines in README's Screenshots section
+  6. fill in the DEVLOG "What I checked, tested, or changed myself" lines
+  - **Next: Step 13 —** drafting the submission materials (§14.4) from DEVLOG.md and TESTING.md.
+- **Rubric checklist (§14.6) status:**
+  - **Done:** purpose & user shown in the app and README; ≥3 connected actions; uses data; lasting output; ≥2 rules; foreseeable problems handled; tests plus TESTING.md (screenshots still to add); only stdlib + pandas + seaborn; sample data and sample reports included; disclaimer and assumptions shown.
+  - **Still open:** the public GitHub repo with the fresh-clone check from GitHub (items 2–4 above), and DEVLOG completeness (item 6 above).
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -790,3 +794,12 @@ Submit as PDF or Word.
       - It first saves example records: Riverbend's capital comparison (espresso machine, weekend barista, loan paydown) and its "Revenue −20%" scenario; Nimbus's $250k loan vs equity at a $2M pre-money valuation; and Brightpath's "largest customer leaves".
       - The files use LF line endings and come out identical on a rerun with the same library versions.
       - Tests check that the script writes all three and that the committed files exist and are complete.
+32. **Polish & QA (Step 12):**
+    - **main.py:**
+      - The leftover "not built yet" code was removed (`show_not_built` and the unreachable menu branch). The menu tuples keep their third value as `None`.
+      - The file description now describes the monthly routine.
+      - The welcome screen gets a hint for new users: "Choose 3 below to load a sample business… Type q at any question to go back."
+      - The last two lines over 100 characters in main.py were wrapped. Older long lines in `profile.py`, `storage.py`, `test_sample_data.py` and the data generator were left as they are, since they're working code.
+    - **`tests/fixtures/zero_revenue_month.csv`:** October 2026 has $5,000 of owner money in (financing) plus rent and Adobe costs, and no revenue. It's used for TESTING.md problem case 4 and in `test_statements.TestZeroRevenueFile`.
+    - **README.md:** covers everything in §11.4. The clone URL is https://github.com/andrewslo94/cashpilot.git, and the screenshots are commented out until they're added. The Windows steps use `py -m venv` and include a PowerShell execution-policy tip.
+    - **TESTING.md:** the automated test table (302 tests); scenarios 1–3 with steps, expected (from `expected_totals.json`, `PLANTED_ISSUES.md` and hand calculations), actual (from the 2026-12-03 scripted app runs), pass/fail and evidence filenames; extra problem cases covered by tests; a summary; and the screenshot list.

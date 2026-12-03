@@ -40,11 +40,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from cashpilot import categorizer, storage
+from cashpilot import categorizer, importer, storage
 from cashpilot import profile as prof
 from cashpilot import statements as st
 
 FIXTURE_FOLDER = Path(__file__).resolve().parent / "fixtures" / "small_cafe"
+ZERO_REVENUE_FILE = Path(__file__).resolve().parent / "fixtures" / "zero_revenue_month.csv"
 EXPECTED_TOTALS_FILE = storage.SAMPLE_DATA_DIR / "expected_totals.json"
 SETTINGS = {"budget_overrun_pct": 10, "revenue_shortfall_pct": 10, "forecast_lookback_months": 3}
 FIXTURE_BUDGET = {"Card Sales": 10000, "Catering & Events": 3000, "Ingredients & Supplies": 4000,
@@ -283,6 +284,30 @@ class TestCustomersAndKPIs(FixtureTestCase):
         self.assertIn("Acme Corp", customer["note"])
         first = st.kpis(self.transactions, self.types, template, "2026-08", SETTINGS)
         self.assertIsNone(first[0]["value"])                     # no July revenue to compare
+
+
+class TestZeroRevenueFile(unittest.TestCase):
+    """
+    tests/fixtures/zero_revenue_month.csv (TESTING.md scenario 3): October 2026 has
+    rent and software costs and $5,000 the owner put in, but no sales at all.
+    """
+
+    def test_margins_are_na_and_nothing_divides_by_zero(self):
+        template = prof.load_template("general_small_business")
+        types = categorizer.category_types(template)
+        report = importer.check_file(ZERO_REVENUE_FILE, [], template["rules"])
+        self.assertEqual((report["rows_read"], report["categorized"]), (4, 4))
+        transactions = report["transactions"]
+        self.assertEqual(st.complete_months(transactions), ["2026-10"])
+        pl = st.monthly_pl(transactions, types, "2026-10")
+        self.assertEqual(pl["revenue"], 0)
+        self.assertIsNone(pl["gross_margin_pct"])
+        self.assertIsNone(pl["net_margin_pct"])
+        self.assertEqual(pl["net_cash_income"], -1660)          # 1,500 + 60 + 100 of costs
+        self.assertEqual(pl["financing_in"], 5000)              # the owner's money isn't revenue
+        targets = st.targets_check(pl, {"target_gross_margin_pct": 50,
+                                        "target_net_margin_pct": 10})
+        self.assertEqual([row["met"] for row in targets], [None, None])
 
 
 class TestSampleBusinesses(unittest.TestCase):
