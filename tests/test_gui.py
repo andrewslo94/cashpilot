@@ -1,0 +1,399 @@
+"""
+Tests for the windowed app (app.py and the gui/ package): the start screen,
+the 3-question setup, samples, the home screen, the menu, and error handling.
+
+The tests build the real windows but keep them hidden, click buttons with
+.invoke(), and read the text on screen. Pop-up messages are replaced with
+lists that record what would have been shown. Every test uses a temporary
+businesses folder, so your own businesses are never touched.
+
+If the computer has no screen (for example, a server), these tests are skipped.
+
+Run all tests with:   python -m unittest discover tests
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import tkinter as tk
+import unittest
+from datetime import date
+from pathlib import Path
+from tkinter import ttk
+
+import app
+from cashpilot import glossary, insights, profile, storage
+from cashpilot.profile import ProfileError
+from cashpilot.storage import StorageError
+from gui import home_page, start_page, widgets
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+ANSWER_KEY = json.loads((PROJECT_ROOT / "sample_data" / "expected_totals.json").read_text())
+
+
+def setUpModule():
+    """Skip every test here if a window can't be made (no screen)."""
+    try:
+        tk.Tk().destroy()
+    except tk.TclError as error:
+        raise unittest.SkipTest(f"No screen for windows here: {error}")
+
+
+def all_widgets(widget):
+    """A widget and everything inside it."""
+    found = [widget]
+    for child in widget.winfo_children():
+        found += all_widgets(child)
+    return found
+
+
+def texts(widget):
+    """Every piece of text shown inside a widget (labels and buttons)."""
+    shown = []
+    for item in all_widgets(widget):
+        try:
+            text = item.cget("text")
+        except tk.TclError:          # frames and canvases have no text
+            continue
+        if text:
+            shown.append(str(text))
+    return shown
+
+
+def buttons(widget, text):
+    """Every button inside a widget with exactly this text."""
+    return [item for item in all_widgets(widget)
+            if isinstance(item, (ttk.Button, tk.Button)) and item.cget("text") == text]
+
+
+class WindowTest(unittest.TestCase):
+    """Builds a hidden CashPilot window with a temporary businesses folder."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.businesses = Path(temp.name)
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.addCleanup(self.root.destroy)
+        self.app = app.CashPilotApp(self.root, self.businesses)
+        self.errors, self.infos = [], []
+        self.answer = None
+        self.app.show_error = lambda heading, message: self.errors.append((heading, message))
+        self.app.show_info = lambda heading, message: self.infos.append((heading, message))
+        self.app.ask_choice = lambda heading, message, options: self.answer
+
+    def shown(self):
+        return texts(self.root)
+
+    def click(self, text, index=0):
+        buttons(self.root, text)[index].invoke()
+
+    def start(self):
+        """The start screen's page object (to fill in the setup form)."""
+        return self.app.frame.winfo_children()[0]
+
+
+class TestStartScreen(WindowTest):
+
+    def test_purpose_user_and_disclaimer(self):
+        shown = self.shown()
+        for text in (start_page.PURPOSE, start_page.INTENDED_USER, app.DISCLAIMER):
+            self.assertIn(text, shown)
+        for sample in ("Riverbend Coffee Co.", "Nimbus Labs", "Brightpath Agency"):
+            self.assertEqual(len(buttons(self.root, sample)), 1)
+        self.assertTrue(any(text.startswith("No businesses saved yet.") for text in shown))
+
+    def test_disclaimer_matches_the_reports(self):
+        from cashpilot import reports      # imported here: the chart libraries load slowly
+        self.assertEqual(app.DISCLAIMER, reports.DISCLAIMER)
+
+    def test_three_answers_make_a_profile(self):
+        new = start_page.build_new_profile(" Corner Bakery ", "coffee_shop", "$12,500.50",
+                                           date(2026, 12, 3), self.businesses)
+        targets = profile.load_template("coffee_shop")["default_targets"]
+        self.assertEqual(new["business_name"], "Corner Bakery")
+        self.assertEqual((new["opening_cash"], new["opening_cash_date"]), (12500.5, "2026-12-03"))
+        self.assertEqual(new["target_gross_margin_pct"], targets["target_gross_margin_pct"])
+        self.assertEqual(new["target_net_margin_pct"], targets["target_net_margin_pct"])
+        self.assertEqual((new["loans"], new["settings"], new["is_sample"]), ([], {}, False))
+
+    def test_every_problem_is_listed_at_once(self):
+        cases = [
+            ("", "abc", ["Business name can't be blank.",
+                         "Today's bank balance must be a number, like 12500 or $12,500.00."]),
+            ("Corner Bakery", "  ", ["Enter today's bank balance (0 if the account is empty)."]),
+            ("Corner Bakery", "-5", ["Today's bank balance can't be below $0."]),
+        ]
+        for name, balance, problems in cases:
+            with self.subTest(name=name, balance=balance):
+                with self.assertRaises(ProfileError) as caught:
+                    start_page.build_new_profile(name, "coffee_shop", balance, date(2026, 12, 3),
+                                                 self.businesses)
+                self.assertEqual(caught.exception.problems, problems)
+
+    def test_create_a_business_from_the_form(self):
+        form = self.start()
+        form.name.set("Corner Bakery")
+        form.template_name.set("Service business / agency")
+        form.balance.set("12500")
+        self.click("Create my business")
+
+        folder = storage.business_folder("corner_bakery", self.businesses)
+        saved = profile.load_profile(folder)
+        self.assertEqual((saved["template_id"], saved["opening_cash"]), ("service_agency", 12500))
+        self.assertEqual(saved["opening_cash_date"], date.today().isoformat())
+        self.assertEqual([row["action"] for row in storage.read_audit_log(folder)],
+                         ["business_created"])
+        self.assertEqual((self.app.current_page, self.root.title()),
+                         ("home", "CashPilot - Corner Bakery"))
+        shown = self.shown()
+        self.assertIn("$12,500 in the bank.", shown)
+        self.assertEqual(shown.count("Not enough data yet."), 3)
+        self.assertTrue(any(text.startswith("Import your bank transactions") for text in shown))
+        self.assertEqual(self.errors, [])
+
+    def test_form_problems_are_shown_and_nothing_is_saved(self):
+        form = self.start()
+        form.name.set("")
+        form.balance.set("-5")
+        self.click("Create my business")
+        self.assertEqual(self.errors, [("Please check your answers",
+                                        "Business name can't be blank.\n"
+                                        "Today's bank balance can't be below $0.")])
+        self.assertEqual(list(self.businesses.iterdir()), [])
+        self.assertEqual(self.app.current_page, "start")
+
+    def test_a_name_already_in_use(self):
+        profile.create_business(profile.new_profile("Corner Bakery", "coffee_shop", 0,
+                                                    "2026-12-01"), self.businesses)
+        self.app.show_start()
+        form = self.start()
+        form.name.set("corner bakery")
+        form.balance.set("100")
+        self.click("Create my business")
+        self.assertIn("already exists", self.errors[0][1])
+
+    def test_open_a_saved_business(self):
+        profile.create_business(profile.new_profile("Corner Bakery", "coffee_shop", 2500,
+                                                    "2026-12-01"), self.businesses)
+        self.app.show_start()
+        self.assertIn("Corner Bakery", self.start().saved_list.get(0, "end"))
+        self.click("Open")
+        self.assertEqual(self.app.current_page, "home")
+        self.assertIn("$2,500 in the bank.", self.shown())
+
+    def test_a_damaged_profile_gets_a_message(self):
+        folder = self.businesses / "broken"
+        folder.mkdir()
+        (folder / storage.PROFILE_FILE).write_text("{ not json")
+        self.app.show_start()
+        self.assertIn("broken (can't read profile)", self.start().saved_list.get(0, "end"))
+        self.click("Open")
+        self.assertEqual(self.errors[0][0], "File problem")
+        self.assertIn("profile.json is damaged", self.errors[0][1])
+        self.assertEqual(self.app.current_page, "start")
+
+
+class TestSamplesAndHome(WindowTest):
+
+    def test_load_a_sample_and_see_its_home_screen(self):
+        self.click("Nimbus Labs")
+        self.assertEqual((self.app.current_page, self.root.title()),
+                         ("home", "CashPilot - Nimbus Labs"))
+        shown = self.shown()
+        self.assertIn("SIMULATED SAMPLE DATA", shown)
+        self.assertIn("1. Low runway: about 5.0 months of cash left", shown)
+        # Every card's answer is on screen, exactly as insights.py worded it.
+        data = app.load_business_data(self.app.folder)
+        for card in insights.health_cards(data["profile"], data["transactions"], data["types"],
+                                          data["budget"], data["settings"], data["open_flags"]):
+            self.assertIn(card["title"], shown)
+            self.assertIn(card["headline"], shown)
+            self.assertIn(card["detail"], shown)
+            self.assertIn(widgets.LEVELS[card["level"]][0], shown)    # the level as a word
+
+    def test_data_range_line(self):
+        self.click("Riverbend Coffee Co.")
+        key = ANSWER_KEY["riverbend_coffee"]
+        self.assertIn(f"{key['rows']:,} transactions from {key['first_date']} to "
+                      f"{key['last_date']}. Figures are for Nov 2026, the latest complete month.",
+                      self.shown())
+        self.assertEqual(home_page.data_range_text({"transactions": []}), "No transactions yet.")
+
+    def test_a_sample_that_is_already_loaded(self):
+        self.click("Riverbend Coffee Co.")
+        folder = self.app.folder
+        storage.append_audit(folder, "settings_changed", "a change to the sample")
+        for answer, page, changes_kept in ((None, "start", 2), ("open", "home", 2),
+                                           ("reset", "home", 1)):
+            with self.subTest(answer=answer):
+                if self.app.folder is not None:          # back to the start screen first
+                    self.click("Switch business")
+                self.answer = answer
+                self.click("Riverbend Coffee Co.")
+                self.assertEqual(self.app.current_page, page)
+                self.assertEqual(len(storage.read_audit_log(folder)), changes_kept)
+
+    def test_the_menu_has_every_core_feature(self):
+        """The owner's condition: every core feature has a page in the window."""
+        self.click("Brightpath Agency")
+        keys = [key for key, _label, _step, _terminal in app.PAGES]
+        for feature_page in ("import", "transactions", "performance", "cash", "attention",
+                             "afford", "what_if", "share", "activity", "settings"):
+            self.assertIn(feature_page, keys)
+        for _key, label, _step, _terminal in app.PAGES:
+            self.assertEqual(len(buttons(self.root, label)), 1, label)
+
+    def test_pages_not_built_yet_say_so(self):
+        self.click("Brightpath Agency")
+        for key, label, step, terminal in app.PAGES:
+            if key in app.BUILT_PAGES:
+                continue
+            with self.subTest(page=key):
+                self.click(label)
+                self.assertEqual(self.app.current_page, key)
+                shown = self.shown()
+                self.assertIn(f"Not built yet in the windowed app (coming in Step {step}).",
+                              shown)
+                self.assertTrue(any(terminal in text for text in shown))
+                self.assertEqual(self.app.menu_buttons[key].cget("style"),
+                                 "Current.Sidebar.TButton")
+        self.click("Home")
+        self.assertEqual(self.app.current_page, "home")
+
+    def test_home_buttons_open_their_pages(self):
+        self.click("Nimbus Labs")
+        for button_text, page in (("See the cash forecast", "cash"),
+                                  ("See how you're doing", "performance"),
+                                  ("See the budget", "performance"),    # the budget is there
+                                  ("See the list", "attention"),
+                                  ("Look now", "attention"),
+                                  ("Make a report", "share")):
+            with self.subTest(button=button_text):
+                self.click("Home")
+                self.click(button_text)
+                self.assertEqual(self.app.current_page, page)
+
+    def test_whats_this_explains_the_terms(self):
+        self.click("Nimbus Labs")
+        self.click("What's this?")           # the first card: Will I run out of cash?
+        heading, message = self.infos[0]
+        self.assertEqual(heading, "What's this?")
+        for key in home_page.CARD_TERMS["cash"]:
+            self.assertIn(glossary.explain(key), message)
+        self.assertTrue(message.startswith("Runway\n"))
+
+    def test_switch_business(self):
+        self.click("Nimbus Labs")
+        self.click("Switch business")
+        self.assertEqual((self.app.current_page, self.app.folder), ("start", None))
+        self.assertIn("Nimbus Labs  (sample)", self.start().saved_list.get(0, "end"))
+
+
+class TestOpeningAndErrors(WindowTest):
+
+    def test_opening_runs_the_rules_on_uncategorized_transactions(self):
+        folder = profile.create_business(profile.new_profile("Corner Bakery", "coffee_shop", 0,
+                                                             "2026-10-31"), self.businesses)
+        storage.save_transactions(folder, [{
+            "date": "2026-11-02", "description": "SYSCO FOOD SERVICES", "amount": -250.0,
+            "counterparty": "", "account": "", "category": "Uncategorized"}])
+        self.app.open_business(folder)
+        self.assertEqual(storage.load_transactions(folder)[0]["category"],
+                         "Ingredients & Supplies")
+        self.assertIn("category_assigned",
+                      [row["action"] for row in storage.read_audit_log(folder)])
+
+    def test_a_damaged_file_is_explained_on_the_page(self):
+        self.click("Nimbus Labs")
+        (self.app.folder / storage.BUDGET_FILE).write_text("{ not json")
+        self.click("Home")
+        shown = self.shown()
+        self.assertIn("File problem", shown)
+        self.assertIn("budget.json is damaged and can't be read (problem on line 1).", shown)
+        self.click("Switch business")           # the rest of the app still works
+        self.assertEqual(self.app.current_page, "start")
+
+    def test_friendly_messages(self):
+        self.assertEqual(app.friendly_message(ProfileError(["First.", "Second."])),
+                         ("That couldn't be saved", "First.\nSecond."))
+        self.assertEqual(app.friendly_message(StorageError("x.json is damaged.")),
+                         ("File problem", "x.json is damaged."))
+        self.assertIsNone(app.friendly_message(ValueError("a bug")))
+
+    def test_errors_after_a_click_never_crash(self):
+        def save_something():
+            raise ProfileError("Opening cash must be $0 or more.")
+        ttk.Button(self.root, text="Try it", command=save_something).invoke()
+        self.assertEqual(self.errors, [("That couldn't be saved",
+                                        "Opening cash must be $0 or more.")])
+
+    def test_unexpected_errors_are_logged(self):
+        ttk.Button(self.root, text="Try it", command=lambda: 1 / 0).invoke()
+        heading, message = self.errors[0]
+        self.assertEqual(heading, "Something went wrong")
+        self.assertIn("Your saved data wasn't changed by it.", message)
+        log = (self.businesses / app.ERROR_LOG_NAME).read_text()
+        self.assertIn("(windowed app)", log)
+        self.assertIn("ZeroDivisionError", log)
+
+
+def measure_layout(businesses_dir):
+    """
+    Open the window at its smallest allowed size (invisible: fully transparent),
+    then print, as JSON, any text that's cut off on each screen. TestLayout runs
+    this in a separate Python process: on a Mac, showing a window from a second
+    Tk session in the same program can freeze, and the other tests here have
+    already made several. The real app only ever makes one.
+    """
+    root = tk.Tk()
+    root.attributes("-alpha", 0.0)
+    window = app.CashPilotApp(root, Path(businesses_dir))
+    window.show_error = window.show_info = lambda heading, message: None
+    width, height = root.minsize()
+    root.geometry(f"{width}x{height}")
+
+    def cut_off():
+        for _ in range(3):
+            root.update()
+        return [item.cget("text") for item in all_widgets(root)
+                if isinstance(item, (tk.Label, ttk.Button)) and item.winfo_ismapped()
+                and item.cget("text")
+                and (item.winfo_reqwidth() > item.winfo_width() + 2
+                     or item.winfo_reqheight() > item.winfo_height() + 2)]
+
+    results = {"start screen": cut_off()}
+    for slug in profile.SAMPLE_SLUGS:
+        window.show_start()
+        window.open_sample(slug)
+        results[slug] = cut_off()
+    window.show_page("cash")
+    results["a page that isn't built yet"] = cut_off()
+    root.destroy()
+    print(json.dumps(results))
+
+
+class TestLayout(unittest.TestCase):
+    """Nothing is cut off, even in the smallest window CashPilot allows."""
+
+    def test_nothing_is_cut_off_at_the_smallest_size(self):
+        with tempfile.TemporaryDirectory() as businesses:
+            command = [sys.executable, "-c",
+                       "import sys; from tests.test_gui import measure_layout; "
+                       "measure_layout(sys.argv[1])", businesses]
+            try:
+                finished = subprocess.run(command, cwd=PROJECT_ROOT, capture_output=True,
+                                          text=True, timeout=120)
+            except subprocess.TimeoutExpired:
+                self.fail("The layout check didn't finish within 2 minutes.")
+        self.assertEqual(finished.returncode, 0, finished.stderr)
+        results = json.loads(finished.stdout.strip().splitlines()[-1])
+        self.assertEqual(len(results), 5)
+        for screen, cut in results.items():
+            self.assertEqual(cut, [], screen)
+
+
+if __name__ == "__main__":
+    unittest.main()

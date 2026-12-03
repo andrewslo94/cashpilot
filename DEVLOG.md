@@ -1172,3 +1172,63 @@ library, so no new packages), plus 8 usability fixes:
   It's never shown for sample businesses, which can't get newer data.
 - **Default numbers in the glossary say "by default",** because the owner can change them,
   and a test checks they match `config.json`.
+
+## 2026-12-03 - Step 14b: The window (start screen, setup, home screen)
+
+**What I asked the coding agent to do:** Build the windowed app's first screens: start
+CashPilot in a real window, try a sample or set up a business, and see the traffic-light
+home screen.
+
+**What was built:**
+- `app.py` (new): start the windowed version with `python app.py`. It contains:
+  - the window and the left-hand menu, with pages named after the owner's questions
+  - opening businesses
+  - friendly error messages
+- `gui/start_page.py` (new): the start screen. It has the purpose, who it's for, and the
+  disclaimer, then three ways in:
+  - try a sample
+  - open a saved business
+  - set up a new business with 3 questions: name, type of business, today's bank balance
+- `gui/home_page.py` (new): the home screen:
+  - "3 things to know" and "Next steps" (each step with a button)
+  - the four traffic-light cards from Step 14a, each with a "What's this?" button and a
+    button to its page
+- `gui/widgets.py` (new): shared pieces: colors, fonts, wrapping text, a scrolling page,
+  level badges, the "What's this?" button, and a small choice dialog.
+- `gui/__init__.py` (new): one line saying what the `gui` package is.
+- `tests/test_gui.py` (new): 23 tests that click through the real (hidden) windows.
+  352 tests pass in total.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **Text cut off in a small window.** The agent measured every screen at the normal and the
+  smallest window size, looking for any text or button with less room than it needs. At
+  940x600 the cards' "What's this?" buttons were cut off, so they moved up next to the level
+  badge. Now nothing is cut off at either size, and a test checks this.
+- **A test that froze.** The layout test hung forever. The agent traced two causes:
+  - **Wrapping text looped forever.** It re-wrapped on every resize, and each re-wrap caused
+    another resize. Fixed: it only re-wraps when the width really changes.
+  - **A second window session froze on a Mac.** On a Mac, showing a window from a second Tk
+    session in one program freezes. The tests make many sessions; the real app only ever
+    makes one. Fixed: the layout test runs in its own Python process with a 2-minute limit,
+    so it can never freeze the test run.
+- **A screenshot attempt.** The agent tried to screenshot the window to check the layout, but
+  the capture showed a different window on my screen. It deleted the captures and checked the
+  layout by measuring instead.
+
+**Decisions made and why:**
+- **Pages not built yet are honest.** They say "Not built yet in the windowed app (coming in
+  Step N)" and name the terminal option that already does it. Every core feature stays usable
+  in the meantime.
+- **Setup asks only 3 questions** (usability fix #2). Margin targets come from the type of
+  business; safety limits use the defaults. Both can be changed in Settings (Step 19).
+- **Today's bank balance is dated today,** so importing past transactions later doesn't count
+  them twice (they're dated before the balance).
+- **"3 things to know" comes first on Home,** next to "Next steps", then the cards. This
+  follows the spec's rule that every main screen leads with the 3 things.
+- **Levels always show a word** (CRITICAL, WARNING, INFO, GOOD, NO DATA YET), not just a
+  color, so colorblind owners can read them.
+- **Errors after any click show a message, never a crash,** using the same wording as the
+  terminal version. Unexpected errors are saved to `businesses/error_log.txt`.
+- **The same "clam" look on Mac and Windows,** so the colors work the same on both.

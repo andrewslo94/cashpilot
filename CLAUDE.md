@@ -604,7 +604,8 @@ Submit as PDF or Word.
 - **Step 13 — Submission drafts:** drafted 2026-12-03 in `submission/SUBMISSION_DRAFT.md`, with all five §14.4 items: the project link, the Strategic Impact Memo (about 775 words), the evidence of testing, the AI Use Memo, and the contribution note. Every **[BRACKETED]** item is for me to fill in: names, a specific Brain Fry idea, what I checked myself, and my reflection. **Still to decide:** whether `submission/` goes in the public repo.
 - **Double-click launchers (requested extra):** built 2026-12-03, waiting for my test confirmation. Files: `Start CashPilot.command` (Mac, executable) and `Start CashPilot.bat` (Windows, CRLF), plus a README section. The Mac one was tested from a fresh copy (first run sets up, second run starts straight away). The Windows one couldn't be run on a Mac, so it's untested.
 - **Windowed app (Steps 14–20), decided 2026-12-03:** after showing the app, my professor said a small coffee shop owner might not get over the learning hurdle of a terminal tool. I chose to build a windowed version with the 8 usability fixes, keep the terminal version as an advanced mode, and finish within one week (by about 2026-12-10). Every core feature must work in the windowed app too (§15.1 #34).
-  - **Step 14a — Health cards, next steps, glossary:** built 2026-12-03, waiting for my test confirmation.
+  - **Step 14a — Health cards, next steps, glossary:** done 2026-12-03.
+  - **Step 14b — The window: start screen, 3-question setup, home screen, menu:** built 2026-12-03, waiting for my test confirmation. 352 tests pass. Files: `app.py`, `gui/__init__.py` (a one-line package description), `gui/widgets.py`, `gui/start_page.py`, `gui/home_page.py`, `tests/test_gui.py`. The window class lives in `app.py` to stay within the file limit.
 - **Rubric checklist (§14.6) status:**
   - **Done:** purpose & user shown in the app and README; ≥3 connected actions; uses data; lasting output; ≥2 rules; foreseeable problems handled; tests plus TESTING.md (screenshots still to add); only stdlib + pandas + seaborn; sample data and sample reports included; disclaimer and assumptions shown.
   - **Still open:** the public GitHub repo with the fresh-clone check from GitHub (items 2–4 above), and DEVLOG completeness (item 6 above).
@@ -865,3 +866,35 @@ Submit as PDF or Word.
       - set a budget
       - share a report (action `share`; needs a complete month)
     - **`cashpilot/glossary.py`:** `TERMS` {key: {term, meaning}} with 43 entries. `explain(name)` and `entry(name)` accept "Cash cushion", "cash-cushion" or "cash_cushion" and raise KeyError for an unknown term. `all_terms()` is sorted by name. Each meaning is ≤ 400 characters and matches the §6 formulas. Default numbers say "by default", and `tests/test_glossary.py` checks them against `config.json`.
+36. **The window (Step 14b):**
+    - **Starting it:** `python app.py`. `app.CashPilotApp(root, businesses_dir)` takes the businesses folder as a parameter so tests can use a temporary one.
+    - **Start screen** (`gui/start_page.py`):
+      - shows the purpose, the intended user, the disclaimer, and a note that `python main.py` has every feature too
+      - **Try a sample:** one button per sample. If it's already loaded, the owner chooses "Open it as it is" or "Start over" (erases changes, using `load_sample_business(reset=True)`), or Cancel.
+      - **Open your business:** a list from `storage.list_businesses`; damaged profiles are listed and give a "File problem" message.
+      - **Set up your business:** name, type of business (template drop-down with its description), and today's bank balance. `start_page.build_new_profile` lists every problem at once, accepts "$12,500.00", rejects blank or negative balances, and sets the opening cash date to today. Targets come from the template, with no loans and no setting overrides.
+    - **Opening a business** loads and checks the profile and settings, then runs the rules on saved Uncategorized transactions (like the terminal), then shows Home.
+    - **Menu** (`app.PAGES`): Home, Monthly check-in, Import a bank file, Transactions, How am I doing?, Will I run out of cash?, What needs my attention?, Can I afford it?, What if...?, Share a report, Activity history, Settings, and Switch business. The current page is highlighted.
+      - Pages not yet in the window say "Not built yet in the windowed app (coming in Step N)." and name the terminal option that already does it (the Step 1 rule: no fake buttons).
+      - Home-screen buttons use `app.go_to(action)`. "budget" opens "How am I doing?", where the budget editor will live.
+    - **Data:** `app.load_business_data(folder)` reads everything fresh each time a page opens: profile, template, types, settings, transactions, budget, risk checks, and open flags after reviews. A damaged file shows a "File problem" page instead of the page.
+    - **Home** (`gui/home_page.py`):
+      - business name, a SIMULATED SAMPLE DATA tag for samples, and a data line ("N transactions from … to …. Figures are for <month>, the latest complete month.")
+      - "3 things to know" (left) and "Next steps" with buttons (right), so the page leads with the 3 things as §2.4 requires
+      - four cards: a colored edge, the level as a word, a "What's this?" button (terms in `home_page.CARD_TERMS`), the question, the answer, the detail, and a button to the page
+      - the disclaimer at the bottom
+    - **Errors:** `root.report_callback_exception = app.report_error`, so any error after a click shows a message, never a crash.
+      - Known errors use `app.friendly_message` (the same headings as the terminal's `run_safely`).
+      - Unexpected errors add the traceback to `businesses/error_log.txt`, marked "(windowed app)".
+    - **Look** (`gui/widgets.py`):
+      - ttk "clam" theme on Mac and Windows; fonts are 13 pt on a Mac and 11 pt elsewhere
+      - level colors have white text with readable contrast, always with the word
+      - window 1180x780, smallest 940x600
+      - `WrapLabel` wraps text to its width; it re-wraps only when the width changes (otherwise it loops forever)
+      - `ScrollableFrame` scrolls with the wheel or trackpad under the pointer
+      - `choose()` is a small dialog with buttons
+      - Windows gets sharp text on high-resolution screens (DPI awareness via ctypes)
+    - **Tests** (`tests/test_gui.py`, 23):
+      - The windows are real but hidden. Buttons are clicked with `.invoke()`, and pop-ups are replaced with recording lists.
+      - They're skipped if there's no screen.
+      - The layout test (nothing cut off at 940x600) runs in its own Python process with a 2-minute limit, because on a Mac a visible window from a second Tk session in one program freezes. The app only ever makes one.
