@@ -133,6 +133,29 @@ _(Screenshots will be added here.)_
 Next time, you only need to turn the virtual environment on (step 2's second line) and run
 `python main.py`. Run the commands from the project folder so CashPilot can find its files.
 
+### Or start with a double-click
+
+You can skip typing commands:
+
+- **Mac:** double-click **`Start CashPilot.command`** in Finder. A Terminal window opens and
+  CashPilot starts.
+- **Windows:** double-click **`Start CashPilot.bat`** in File Explorer. A Command Prompt window
+  opens and CashPilot starts.
+
+The first time, the launcher does setup steps 2 and 3 for you: it creates the virtual
+environment and installs pandas and seaborn. This takes about a minute and needs internet once.
+After that, it starts right away. Python 3.10 or newer must already be installed (from
+[python.org](https://www.python.org); on Windows, tick **"Add python.exe to PATH"** during the
+install).
+
+If your computer blocks the launcher:
+
+- **Mac, "can't be opened":** right-click the file, choose **Open**, then **Open** again. On newer
+  macOS you may instead need **System Settings → Privacy & Security → Open Anyway**.
+- **Mac, it opens as a text file:** in Terminal, from the project folder, run
+  `chmod +x "Start CashPilot.command"` once.
+- **Windows, "Windows protected your PC":** click **More info**, then **Run anyway**.
+
 ---
 
 ## Try it in 2 minutes
@@ -140,8 +163,9 @@ Next time, you only need to turn the virtual environment on (step 2's second lin
 The sample businesses are **simulated** (made up) and have problems planted on purpose, so
 every feature has something to show.
 
-1. Run `python main.py`. On the business menu, choose **3** (Load a sample business), then **1**
-   (Riverbend Coffee Co.). It loads 18 months of transactions, already categorized.
+1. Run `python main.py` (or double-click the launcher). On the business menu, choose **3** (Load
+   a sample business), then **1** (Riverbend Coffee Co.). It loads 18 months of transactions,
+   already categorized.
 2. Choose **1, Dashboard.** You'll see the 3 things to know: a November loss, a $3,480 repair
    spike, and gross margin below target. You'll also see cash, runway, and budget status at a
    glance.
@@ -244,6 +268,8 @@ Both give the same files every time (the sample data uses fixed random seeds).
 ```
 cashpilot/
 ├── main.py                  # start here: menus and screens only
+├── Start CashPilot.command  # Mac: double-click to set up (first time) and start
+├── Start CashPilot.bat      # Windows: double-click to set up (first time) and start
 ├── config.json              # default thresholds (runway, budget, risk checks, ...)
 ├── requirements.txt         # pandas, seaborn (pinned versions)
 ├── README.md  TESTING.md  DEVLOG.md  CLAUDE.md (the full project specification)

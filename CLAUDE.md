@@ -592,7 +592,7 @@ Submit as PDF or Word.
   5. take the 21 screenshots listed in TESTING.md §6, put them in `screenshots/`, and uncomment the image lines in README's Screenshots section
   6. fill in the DEVLOG "What I checked, tested, or changed myself" lines
 - **Step 13 — Submission drafts:** drafted 2026-12-03 in `submission/SUBMISSION_DRAFT.md`, with all five §14.4 items: the project link, the Strategic Impact Memo (about 775 words), the evidence of testing, the AI Use Memo, and the contribution note. Every **[BRACKETED]** item is for me to fill in: names, a specific Brain Fry idea, what I checked myself, and my reflection. **Still to decide:** whether `submission/` goes in the public repo.
-- **After Step 13 (requested):** a double-click launcher (e.g. `Start CashPilot.command` for Mac, plus a Windows `.bat`) that opens a terminal, turns on the venv, and runs `main.py`. Small extra; README section to match.
+- **Double-click launchers (requested extra):** built 2026-12-03, waiting for my test confirmation. Files: `Start CashPilot.command` (Mac, executable) and `Start CashPilot.bat` (Windows, CRLF), plus a README section. The Mac one was tested from a fresh copy (first run sets up, second run starts straight away). The Windows one couldn't be run on a Mac, so it's untested.
 - **Rubric checklist (§14.6) status:**
   - **Done:** purpose & user shown in the app and README; ≥3 connected actions; uses data; lasting output; ≥2 rules; foreseeable problems handled; tests plus TESTING.md (screenshots still to add); only stdlib + pandas + seaborn; sample data and sample reports included; disclaimer and assumptions shown.
   - **Still open:** the public GitHub repo with the fresh-clone check from GitHub (items 2–4 above), and DEVLOG completeness (item 6 above).
@@ -804,3 +804,9 @@ Submit as PDF or Word.
     - **`tests/fixtures/zero_revenue_month.csv`:** October 2026 has $5,000 of owner money in (financing) plus rent and Adobe costs, and no revenue. It's used for TESTING.md problem case 4 and in `test_statements.TestZeroRevenueFile`.
     - **README.md:** covers everything in §11.4. The clone URL is https://github.com/andrewslo94/cashpilot.git, and the screenshots are commented out until they're added. The Windows steps use `py -m venv` and include a PowerShell execution-policy tip.
     - **TESTING.md:** the automated test table (302 tests); scenarios 1–3 with steps, expected (from `expected_totals.json`, `PLANTED_ISSUES.md` and hand calculations), actual (from the 2026-12-03 scripted app runs), pass/fail and evidence filenames; extra problem cases covered by tests; a summary; and the screenshot list.
+33. **Double-click launchers (after Step 13):**
+    - **Mac:** `Start CashPilot.command` is a bash script and must stay executable in git (mode 100755).
+    - **Windows:** `Start CashPilot.bat` uses CRLF line endings.
+    - **What both do:** go to the folder the launcher is in; if `.venv/.cashpilot-installed` is missing, create `.venv` (Mac `python3`, Windows `py -3` or `python`) and `pip install -r requirements.txt`, then write the marker (an interrupted install is simply retried next time); then run `main.py`. The window stays open at the end.
+    - **No setup needed:** the launchers use `.venv`'s Python directly, so nothing has to be activated.
+    - **README:** has an "Or start with a double-click" section, with what to do if Gatekeeper, a lost executable bit, or Windows SmartScreen blocks the launcher.

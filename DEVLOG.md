@@ -1049,3 +1049,41 @@ against the code and the DEVLOG, and corrected four that were inaccurate:
   words.
 - **One draft file.** All five parts are in one file so they're easy to paste into Word or
   Google Docs and export as a single PDF.
+
+---
+
+## 2026-12-03 - Extra: Double-click launchers
+
+**What I asked the coding agent to do:** Make CashPilot start with a double-click instead of
+typing commands in a terminal, for my demo and for anyone who downloads it.
+
+**What was built:**
+- `Start CashPilot.command` (Mac) and `Start CashPilot.bat` (Windows). Double-clicking one:
+  - opens a terminal window and goes to the CashPilot folder
+  - the first time only, creates the virtual environment and installs pandas and seaborn
+    (needs internet once)
+  - starts CashPilot
+  - After the first time, it starts immediately.
+- `README.md`: a new "Or start with a double-click" section, including what to do if macOS or
+  Windows blocks the file. The launchers are also listed in the project structure.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **Mac launcher tested.** The agent tested it from a fresh copy with no virtual environment,
+  starting it from a different folder. The first run set everything up and started CashPilot;
+  the second run skipped setup.
+- **Windows launcher not tested.** It couldn't be run on a Mac, so it's still untested on
+  Windows.
+- **Windows line endings.** The `.bat` file was written with Windows line endings (CRLF),
+  which the Windows command window expects.
+
+**Decisions made and why:**
+- **CashPilot stays a terminal app.** The launcher just removes the typing (Brain Fry: fewer
+  steps for the owner), instead of a full windowed interface. That would have meant rebuilding
+  every screen close to the deadline.
+- **Setup happens automatically the first time,** so a professor or owner who downloads the
+  project only needs Python installed.
+- **Interrupted setups are retried.** A small marker file is written only after a complete
+  install, so a setup that's interrupted (say, by losing internet) is retried next time instead
+  of leaving a broken setup.
