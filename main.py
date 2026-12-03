@@ -17,10 +17,11 @@ import traceback
 from datetime import date, datetime
 
 from cashpilot import (categorizer, decisions, forecast, importer, insights, profile, risk,
-                       statements, storage)
+                       scenarios, statements, storage)
 from cashpilot import ui_helpers as ui
 from cashpilot.categorizer import RuleError
 from cashpilot.decisions import DecisionError
+from cashpilot.scenarios import ScenarioError
 from cashpilot.importer import ImportFileError
 from cashpilot.profile import ProfileError
 from cashpilot.storage import StorageError
@@ -70,7 +71,7 @@ MAIN_MENU = [
     ("5", "Cash forecast & runway", None),
     ("6", "Risk & controls check", None),
     ("7", "Decision lab (capital allocation & funding)", None),
-    ("8", "What-if stress test", 10),
+    ("8", "What-if stress test", None),
     ("9", "Generate stakeholder report", 11),
     ("10", "Activity history (audit log)", None),
     ("11", "Settings (profile, budget, thresholds)", None),
@@ -92,6 +93,14 @@ DECISION_MENU = [
     ("3", "View saved decisions", None),
     ("0", "Back", None),
 ]
+
+# The stress-test menu: the 8 preset scenarios, then custom and saved ones.
+STRESS_MENU = ([(str(number), label, None)
+                for number, label in enumerate(scenarios.PRESETS.values(), start=1)]
+               + [("9", "Custom scenario (combine several changes)", None),
+                  ("10", "View saved scenarios", None),
+                  ("0", "Back", None)])
+PRESET_KEYS = {str(number): key for number, key in enumerate(scenarios.PRESETS, start=1)}
 
 PERFORMANCE_MENU = [
     ("1", "Monthly P&L (profit and loss)", None),
@@ -204,6 +213,9 @@ def run_safely(screen, *args):
         ui.print_wrapped(str(error), indent="    ")
     except DecisionError as error:
         print("\n  That couldn't be calculated:")
+        ui.print_problems(error.problems)
+    except ScenarioError as error:
+        print("\n  That scenario can't run:")
         ui.print_problems(error.problems)
     except Exception:  # last-resort safety net: never show a traceback to the user
         log_unexpected_error()
@@ -490,6 +502,8 @@ def run_main_menu(business):
             run_safely(risk_screen, business)
         elif choice == "7":
             run_safely(decision_lab_screen, business)
+        elif choice == "8":
+            run_safely(stress_test_screen, business)
         elif choice == "10":
             run_safely(activity_history_screen, business)
         elif choice == "11":
@@ -1630,6 +1644,164 @@ def print_saved_decision(record):
     print("\n  Assumptions:")
     for line in record["assumptions"]:
         ui.print_wrapped(line, indent="      ", first_indent="    - ")
+
+
+# ---------------------------------------------------------------------------
+# What-if stress test
+# ---------------------------------------------------------------------------
+
+def stress_test_screen(business):
+    """Pick a preset or custom scenario and see it next to the current pace."""
+    data = load_money_data(business)
+    base = scenarios.baseline(business["profile"], data["transactions"], data["types"],
+                              data["settings"])
+    while True:
+        ui.print_header(f"What-if stress test - {business['profile']['business_name']}")
+        ui.print_wrapped("See how a shock would change your cash, runway, and debt coverage. "
+                         "Nothing is changed in your data.")
+        print()
+        if base is None:
+            ui.print_wrapped("CashPilot needs at least one complete month of transactions "
+                             "before it can run scenarios.")
+        else:
+            runway = base["forecast"]["runway_months"]
+            ui.print_wrapped(f"Current pace: cash {ui.format_money(base['cash'])}, net cash flow "
+                             f"{signed_money(base['net_cash_flow'])} a month, runway "
+                             f"{format_runway(runway)}, cushion "
+                             f"{ui.format_money(base['cushion'])}.")
+        print()
+        ui.print_menu(STRESS_MENU)
+        choice = ui.ask_menu_key(menu_keys(STRESS_MENU))
+        if choice == "0":
+            return
+        if choice == "10":
+            run_safely(saved_scenarios_screen, business)
+        elif base is None:
+            print("  Import at least one complete month of transactions first.")
+            ui.pause()
+        else:
+            run_safely(scenario_screen, business, data, base, choice)
+
+
+def scenario_screen(business, data, base, choice):
+    """Build the chosen scenario, show the result, and offer to save it."""
+    if choice == "9":
+        adjustments = ask_custom_scenario(base)
+    else:
+        key = PRESET_KEYS[choice]
+        amount = None
+        if key == "emergency":
+            amount = ui.ask_float("How much is the emergency expense? $", minimum=0.01)
+        adjustments = scenarios.preset(key, base, amount)
+    proposed_loan = scenarios.latest_proposed_loan(decisions.load_decisions(business["folder"]))
+    result = scenarios.run_scenario(base, adjustments, proposed_loan)
+    assumptions = scenarios.scenario_assumptions(base, data["settings"])
+    print_scenario(result, assumptions, data["settings"])
+    print()
+    if ui.ask_yes_no("Save this scenario (for your reports)?", default=False):
+        scenarios.save_scenario(business["folder"], scenarios.scenario_record(result, assumptions))
+        print("  Saved.")
+    ui.pause()
+
+
+def ask_custom_scenario(base):
+    """Ask for a custom combination of changes."""
+    ui.print_header("Custom scenario")
+    ui.print_wrapped("Combine any of these changes. Press Enter to skip one. Type q to cancel.")
+    print()
+    name = ui.ask_text("Short name", default="Custom scenario", max_length=40)
+    revenue_pct = ui.ask_float("Change in revenue, % (e.g. -15)", -100, 1000, default=0)
+    category_pct = {}
+    costs = [category for category, type_name in base["types"].items()
+             if type_name in scenarios.COST_TYPES]
+    while ui.ask_yes_no("Change a cost category by a percentage?" if not category_pct
+                        else "Change another cost category?", default=False):
+        labels = [f"{category} (average {ui.format_money(base['costs'].get(category, 0))} "
+                  "a month)" for category in costs]
+        category = costs[ui.ask_choice("Which category?", labels)]
+        category_pct[category] = ui.ask_float(f"Change in {category}, % (e.g. 10)", -100, 1000)
+    one_time = ui.ask_float("One-time cost paid now, $", minimum=0, default=0)
+    monthly = ui.ask_float("New cost every month, $", minimum=0, default=0)
+    return scenarios.custom(name, base, revenue_pct, category_pct, one_time, monthly)
+
+
+def scenario_level(metrics, settings):
+    """
+    How serious a scenario's result is: running out of cash is critical;
+    otherwise the more serious of the runway and cushion levels.
+    """
+    if metrics["zero_cash"] is not None:
+        return "critical"
+    levels = [forecast.runway_level(metrics, settings),
+              forecast.cushion_level({"cushion_breach": metrics["cushion_breach"]})]
+    for level in ("critical", "warning"):
+        if level in levels:
+            return level
+    return "ok"
+
+
+def month_or_not(found, months):
+    """A breach month for the table, or "not in 12 mo"."""
+    if found is None:
+        return f"not in {months} mo"
+    return statements.month_label(found["month"])
+
+
+def print_scenario(result, assumptions, settings=None):
+    """Baseline vs scenario side by side, the summary, notes, and assumptions."""
+    ui.print_header(result["name"])
+    print("  What changes:")
+    for line in result["changes"] or ["Nothing in your current numbers."]:
+        ui.print_wrapped(line, indent="      ", first_indent="    - ")
+    print()
+    before, after = result["baseline"], result["scenario"]
+    months = len(after["endings"])
+    rows = ["Net cash income / month", "Net cash flow / month", "Runway",
+            f"Below cushion ({ui.format_money(after['cushion'])})"[:24], "Cash runs out",
+            "Debt coverage (DSCR)", "Cash at end of forecast"]
+    columns = []
+    for heading, metrics in (("Current pace", before), ("Scenario", after)):
+        columns.append((heading, [
+            signed_money(metrics["net_cash_income"]),
+            signed_money(metrics["net_cash_flow"]),
+            format_runway(metrics["runway_months"]),
+            month_or_not(metrics["cushion_breach"], months),
+            month_or_not(metrics["zero_cash"], months),
+            "no debt" if metrics["dscr"] is None else f"{metrics['dscr']:.2f}",
+            ui.format_money(metrics["ending_cash"]),
+        ]))
+    print_table(rows, columns, label_width=26, column_width=16)
+    print()
+    marker = LEVEL_MARKERS[scenario_level(after, settings)] if settings else ""
+    ui.print_wrapped(f"{marker} {result['summary']}".strip())
+    for note in result["notes"]:
+        print()
+        ui.print_wrapped(note)
+    print("\n  Assumptions:")
+    for line in assumptions:
+        ui.print_wrapped(line, indent="      ", first_indent="    - ")
+
+
+def saved_scenarios_screen(business):
+    """List saved scenarios, newest first, and show the one picked."""
+    records = list(reversed(scenarios.load_scenarios(business["folder"])))
+    while True:
+        ui.print_header("Saved scenarios")
+        if not records:
+            print("  No saved scenarios yet. Save one to see it here and in reports.")
+            ui.pause()
+            return
+        for number, record in enumerate(records, start=1):
+            ui.print_wrapped(record["name"], indent=" " * 18,
+                             first_indent=f"  {number:>2}) {record['saved_on']}  ")
+        print("   0) Back")
+        choice = ui.ask_menu_key([str(n) for n in range(len(records) + 1)])
+        if choice == "0":
+            return
+        record = records[int(choice) - 1]
+        print_scenario(record, record["assumptions"])
+        print(f"\n  Saved on {record['saved_on']}.")
+        ui.pause()
 
 
 # ---------------------------------------------------------------------------

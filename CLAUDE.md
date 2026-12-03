@@ -579,11 +579,10 @@ Submit as PDF or Word.
 - **Step 8b — Dashboard, Risk & controls screen, header status:** done 2026-12-02.
 - Step 9 is split (file limit): **9a** = logic layer (`finance_math.py`, `decisions.py`, `tests/test_finance_math.py`, `tests/test_decisions.py`, `storage.py`); **9b** = screens.
 - **Step 9a — Finance math + Decision lab logic:** done 2026-12-02.
-- **Step 9b — Decision lab screens:** built 2026-12-02 (`main.py`, `PLANTED_ISSUES.md`), waiting for my test confirmation. **Next: Step 10 — What-if stress test (+ tests)** in `scenarios.py`, plus menu 8 and `scenarios.json`. Notes for Step 10:
-  - It should build on the baseline forecast (`forecast.build_forecast`) and `risk.debt_service_coverage`.
-  - "Interest rates +2 points" re-prices variable profile loans and any saved `proposed_loan` in `decisions.json`; with neither, it says the scenario has no effect (§15.1 #5).
-  - "Largest customer leaves" uses `statements.top_customer_share`; it's unavailable without customer names (§15.1 #13).
-  - PLANTED_ISSUES expects Brightpath's largest-customer-leaves result to be about -$19,300 a month and a runway of about 9 months.
+- **Step 9b — Decision lab screens:** done 2026-12-02.
+- **Step 10 — What-if stress test:** built 2026-12-02 (`scenarios.py`, `tests/test_scenarios.py`, `main.py`, `storage.py`, `PLANTED_ISSUES.md`), waiting for my test confirmation. **Next: Step 11 — Charts + HTML reports (+ tests)** in `charts.py` and `reports.py`, plus menu 9 and the committed `sample_reports/`. Probably split into 11a (charts + report building + tests) and 11b (menu, generating the sample reports, final checks). Notes for Step 11:
+  - The reports reuse: `insights.three_things`, `statements` (P&L, budget vs actual, trend, KPIs), `forecast.build_forecast`, `risk.run_checks` with reviews, the saved records from `decisions.load_decisions` and `scenarios.load_scenarios` (scenario metrics include `endings` for a chart), and `risk.debt_service_coverage`.
+  - Every report needs the disclaimer, "Prepared with CashPilot — figures are cash-basis and based on stated assumptions", the assumptions, and "SIMULATED SAMPLE DATA" for samples.
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -741,3 +740,21 @@ Submit as PDF or Word.
     - **Ways to raise money:** one amount, then optionally a loan (rate, term, default 60 months), a line of credit (rate), and equity (pre-money valuation). The results are a side-by-side table (monthly cost, total interest, ownership kept, cash, runway, DSCR, affordable), each option's plain-English summary, a "decision support, not advice" line, and the assumptions.
     - **Display:** an IRR above 1,000% a year shows as "over 1,000%"; a missing IRR or payback shows "N/A"; runway shows "no limit" when cash flow is positive.
     - **Saving:** asked after each comparison (default no). Saved decisions are listed newest first and can be opened. `run_safely` shows a `DecisionError` as "That couldn't be calculated:" with each problem listed.
+29. **Stress test (Step 10):**
+    - **How a scenario is built:** a scenario = adjustments to the baseline (`scenarios.baseline`: the forecast plus the lookback averages). The adjustments are: revenue %, losing the top named customer, cost-category %, a one-time cost (paid now), a new monthly cost, and rate points. Each becomes a monthly dollar change, worked out from the average month.
+    - **What it changes:** the change is applied to:
+      - net cash income
+      - net cash flow (used for runway)
+      - operating income (used for DSCR; loan payment changes go into debt service)
+      - every forecast month. Revenue changes follow the growth rate. The one-time cost reduces cash now.
+      - The cushion stays at the baseline level.
+    - **Results:** the scenario's metrics also keep `cushion` and `endings` (the projected cash for each month).
+    - **Presets:**
+      - **Revenue −10/−20/−30%.**
+      - **Largest customer leaves:** removes the top named customer's average monthly revenue. It raises `ScenarioError` ("isn't available… needs customer names") when there are no names.
+      - **Rent +10%:** applies to operating-expense categories with a word starting RENT, LEASE or COWORKING (Rent, Office Lease, Office & Coworking); it's unavailable if none match.
+      - **Payroll +15%:** all payroll-type categories.
+      - **One-time emergency:** the amount is asked for.
+      - **Interest rates +2 points:** re-prices variable-rate profile loans (the remaining balance at the new rate over the months left), only until each loan ends. The latest saved `proposed_loan` is described in a note but not added to the numbers, because it hasn't been taken. Notes explain fixed-rate loans, having no loans, or there being no proposed loan.
+    - **Custom:** revenue %, any number of cost-category %, a one-time cost, and a new monthly cost, all validated.
+    - **Screen (menu 8):** the current pace first, then 8 presets, custom and saved scenarios. Each result shows "What changes", a Current pace vs Scenario table (net cash income, net cash flow, runway, below-cushion month, cash runs out, DSCR, cash at the end of the forecast), and the summary with a marker ([CRITICAL] if cash runs out, otherwise the more serious of the runway and cushion levels). Then any notes and the assumptions, and an offer to save (`scenarios.json`, logged as `scenario_saved` with the summary).

@@ -3,7 +3,7 @@ Storage: where CashPilot keeps its files, and how it reads and writes them.
 
 Each business has its own folder, businesses/<slug>/ (spec section 7). It
 holds profile.json, budget.json, transactions.csv, rules.json, flag_reviews.json,
-decisions.json, audit_log.csv, and, as later steps are built, scenarios and reports.
+decisions.json, scenarios.json, audit_log.csv, and the reports folder.
 
 This module only handles files. It never asks the user anything or prints
 anything, so it can be tested on its own.
@@ -34,6 +34,7 @@ TRANSACTIONS_FILE = "transactions.csv"
 RULES_FILE = "rules.json"
 FLAG_REVIEWS_FILE = "flag_reviews.json"
 DECISIONS_FILE = "decisions.json"
+SCENARIOS_FILE = "scenarios.json"
 AUDIT_LOG_FILE = "audit_log.csv"
 REPORTS_FOLDER = "reports"
 

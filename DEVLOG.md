@@ -790,3 +790,58 @@ out the bank name in brackets.
   (spec section 2.5).
 - **Very large IRRs show as "over 1,000%".** The exact figure (for example 84,000% for a hire
   that pays back in 2 months) is mathematically right but meaningless to an owner.
+
+---
+
+## 2026-12-02 - Step 10: What-if stress test
+
+**What I asked the coding agent to do:** Build Feature 7: preset and custom "what if"
+scenarios that show how a shock would change cash, runway, and debt coverage, compared with
+the current pace, and can be saved for reports.
+
+**What was built:**
+- `cashpilot/scenarios.py`:
+  - **The presets from the spec:** revenue -10/-20/-30%, largest customer leaves, rent +10%,
+    payroll +15%, a one-time emergency expense, and interest rates +2 points.
+  - **Custom scenarios** that combine a revenue change, changes to any cost categories, a
+    one-time cost, and a new monthly cost.
+  - **What each scenario recomputes:** average net cash income, net cash flow, runway, the month
+    cash falls below the cushion, the month it runs out, and DSCR. It also writes a
+    plain-English summary.
+  - **When a scenario can't run, it says why.** "Largest customer leaves" needs customer names;
+    "Rent +10%" needs a rent or lease category.
+  - **Interest rates +2 points** re-prices variable-rate loans. It also describes what a saved
+    proposed loan from the Decision lab would cost at the higher rate.
+  - **Saving:** scenarios can be saved to `scenarios.json` for the reports and are recorded in
+    the activity history.
+- **What-if stress test (menu 8)** in `main.py`: it shows the current pace, then each result as
+  "What changes", a Current pace vs Scenario table, a summary with [OK]/[WARNING]/[CRITICAL],
+  notes, and the assumptions.
+- `tests/test_scenarios.py`: 20 new tests, for 283 in total.
+- `PLANTED_ISSUES.md`: the confirmed Brightpath numbers.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **Two test expectations were wrong; the code was right.** I'd assumed cash wouldn't run out
+  with 10% monthly growth, but the revenue loss grows too, and it does run out in month 9. And
+  Riverbend's fixed-rate loan gave a "no effect" note that didn't mention the fixed rate.
+- **Notes now name the exact case.** The agent reworded the interest-rate notes to say which
+  case applies (fixed-rate loans, no loans, or only a proposed loan). It also added each month's
+  projected cash to the results, so the tests (and later the reports) can check the whole path.
+- **One-time costs are summarized correctly.** The summary used to say "net cash flow would go
+  from -$2,382 to -$2,382". It now says how much cash drops right away.
+- **Scripted sessions.** The agent ran Brightpath losing Lumen (and saving and reopening it),
+  Nimbus's unavailable scenario, a $50,000 emergency, rates +2 after saving a proposed loan, and
+  a custom "Bad winter" scenario. There were no crashes.
+
+**Decisions made and why:**
+- **The cushion stays fixed.** The cash cushion stays at today's level in every scenario. It's
+  the owner's safety target, and moving it would make the comparison confusing.
+- **A proposed loan isn't added to the numbers.** The +2 points scenario describes it in a note
+  instead, because the business hasn't taken it.
+- **Rent is found by word, not by exact name.** Each template names rent differently ("Rent",
+  "Office Lease", "Office & Coworking"), so the scenario looks for words starting with RENT,
+  LEASE, or COWORKING, using the same matching rule as the categorizer.
+- **Brightpath (TESTING.md scenario 2).** Losing Lumen turns +$7,723 a month into -$19,277, so
+  runway is 8.9 months: below the cushion in Mar 2027 and out of cash in Aug 2027.

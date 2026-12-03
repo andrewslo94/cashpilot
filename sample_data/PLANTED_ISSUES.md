@@ -146,8 +146,10 @@ Lumen Health Partners, then two pieces of good news: gross margin 83.3% meets th
 and cash-flow positive (+$7,723 a month).
 
 **Stress test (TESTING.md scenario 2):** "Largest customer leaves" removes Lumen's $27,000 a
-month. Average net cash flow drops from about +$7,700 to about -$19,300 a month, so runway
-becomes about 9 months. Exact figures confirmed in Step 10.
+month. Confirmed in Step 10: average net cash flow drops from +$7,723.13 to **-$19,276.87** a
+month, so runway goes from no limit to **8.9 months**. Projected cash falls below the cushion in
+**Mar 2027** and runs out in **Aug 2027**. For Nimbus, the same scenario is **unavailable**
+(Stripe deposits have no customer names), and the screen explains why (TESTING.md scenario 3).
 
 ---
 
