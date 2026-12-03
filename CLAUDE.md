@@ -584,14 +584,15 @@ Submit as PDF or Word.
 - Step 11 is split (file limit): **11a** = `charts.py`, `reports.py`, `tests/test_charts.py`, `tests/test_reports.py`; **11b** = the menu and the sample reports.
 - **Step 11a — Charts + HTML report building:** done 2026-12-02.
 - **Step 11b — Report menu + committed sample reports:** done 2026-12-02. All 8 features are built.
-- **Step 12 — Polish & QA:** built 2026-12-03 (`README.md`, `TESTING.md`, `main.py`, `tests/fixtures/zero_revenue_month.csv`, `tests/test_statements.py`), waiting for my test confirmation. 302 tests pass, including on a fresh `git clone` with a new venv and `pip install -r requirements.txt`. The three rubric scenarios were run in the app, with the results recorded in TESTING.md. **What's left for me:**
-  1. commit Step 12
-  2. create the **public** GitHub repo and push
+- **Step 12 — Polish & QA:** done 2026-12-03 (committed and pushed to https://github.com/andrewslo94/cashpilot) (`README.md`, `TESTING.md`, `main.py`, `tests/fixtures/zero_revenue_month.csv`, `tests/test_statements.py`), waiting for my test confirmation. 302 tests pass, including on a fresh `git clone` with a new venv and `pip install -r requirements.txt`. The three rubric scenarios were run in the app, with the results recorded in TESTING.md. **What's left for me:**
+  1. ~~commit Step 12~~ done
+  2. ~~create the GitHub repo and push~~ done (check that it's **public** by opening the link in a private browser window)
   3. ~~replace `YOUR-USERNAME` in README's clone command~~ done: the repo is https://github.com/andrewslo94/cashpilot
   4. clone from GitHub into a new folder and follow the README exactly (rubric §14.3)
   5. take the 21 screenshots listed in TESTING.md §6, put them in `screenshots/`, and uncomment the image lines in README's Screenshots section
   6. fill in the DEVLOG "What I checked, tested, or changed myself" lines
-  - **Next: Step 13 —** drafting the submission materials (§14.4) from DEVLOG.md and TESTING.md.
+- **Step 13 — Submission drafts:** drafted 2026-12-03 in `submission/SUBMISSION_DRAFT.md`, with all five §14.4 items: the project link, the Strategic Impact Memo (about 775 words), the evidence of testing, the AI Use Memo, and the contribution note. Every **[BRACKETED]** item is for me to fill in: names, a specific Brain Fry idea, what I checked myself, and my reflection. **Still to decide:** whether `submission/` goes in the public repo.
+- **After Step 13 (requested):** a double-click launcher (e.g. `Start CashPilot.command` for Mac, plus a Windows `.bat`) that opens a terminal, turns on the venv, and runs `main.py`. Small extra; README section to match.
 - **Rubric checklist (§14.6) status:**
   - **Done:** purpose & user shown in the app and README; ≥3 connected actions; uses data; lasting output; ≥2 rules; foreseeable problems handled; tests plus TESTING.md (screenshots still to add); only stdlib + pandas + seaborn; sample data and sample reports included; disclaimer and assumptions shown.
   - **Still open:** the public GitHub repo with the fresh-clone check from GitHub (items 2–4 above), and DEVLOG completeness (item 6 above).

@@ -1011,3 +1011,41 @@ menu, and commit one finished sample report per sample business for the professo
   feature using the sample businesses.
 - **The zero-revenue problem case gets its own small file,** so I can show it live in the app,
   not only in a test.
+
+---
+
+## 2026-12-03 - Step 13: Drafting the submission materials
+
+**What I asked the coding agent to do:** Draft the submission materials the course requires
+(CLAUDE.md section 14.4), using DEVLOG.md and TESTING.md as sources.
+
+**What was built:** `submission/SUBMISSION_DRAFT.md`, one file with all five parts:
+1. **The public project link:** https://github.com/andrewslo94/cashpilot
+2. **The Strategic Impact Memo** (about 775 words, within the 500-800 limit). It covers every
+   required point, including the Brain Fry connection, a limitation that needed careful thought
+   (no customer names, so "unavailable" rather than a guess), and a tradeoff (a terminal app vs
+   windows and buttons).
+3. **The evidence of testing:** a summary table of the three rubric scenarios with expected vs
+   actual results, the test-suite output, and where the screenshots go.
+4. **The AI Use Memo:** how I used the agent, real examples of my requests, what I checked
+   myself, the problems we hit and how they were fixed, and a reflection.
+5. **The contribution note** for our group of two.
+
+**What I checked, tested, or changed myself:** _(fill in after editing the drafts)_
+
+**Problems/bugs and fixes:** Before handing the drafts over, the agent checked every claim
+against the code and the DEVLOG, and corrected four that were inaccurate:
+- the memo said every screen leads with "3 things to know" (really the dashboard and two of the
+  reports)
+- it said the disclaimer appears on every screen (really the welcome screen and every report)
+- it said "at most five files per step" (two steps changed six)
+- the contribution note credited me with writing the spec, which the agent can't confirm, so
+  that's now marked for me to fill in
+
+**Decisions made and why:**
+- **Nothing personal is invented.** Anything only I can supply is left as a clearly marked
+  **[BRACKETED]** item: names, a specific idea from the Brain Fry article (the agent hasn't read
+  it), what I checked myself, and my reflection. The memos have to be honest and in my own
+  words.
+- **One draft file.** All five parts are in one file so they're easy to paste into Word or
+  Google Docs and export as a single PDF.
