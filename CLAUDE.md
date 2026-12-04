@@ -607,7 +607,8 @@ Submit as PDF or Word.
   - **Step 14a — Health cards, next steps, glossary:** done 2026-12-03.
   - **Step 14b — The window: start screen, 3-question setup, home screen, menu:** done 2026-12-03. 352 tests pass. Files: `app.py`, `gui/__init__.py` (a one-line package description), `gui/widgets.py`, `gui/start_page.py`, `gui/home_page.py`, `tests/test_gui.py`. The window class lives in `app.py` to stay within the file limit.
   - **Step 15 — Import with a file picker and column matching:** done 2026-12-04. 371 tests pass. Files: `cashpilot/importer.py`, `tests/test_importer.py`, `gui/import_page.py` (new), `app.py`, `tests/test_gui.py`. README's CSV format section and the terminal's import intro still describe only the exact column names; update them in Step 20.
-  - **Step 16 — Transactions page (sort, change any category, rules, "What's this?"):** built 2026-12-04, waiting for my test confirmation. 396 tests pass. Files: `cashpilot/categorizer.py`, `tests/test_categorizer.py`, `gui/transactions_page.py` (new), `app.py`, `tests/test_gui.py`, plus a one-line fix to `templates/general_small_business.json`.
+  - **Step 16 — Transactions page (sort, change any category, rules, "What's this?"):** done 2026-12-04. 396 tests pass. Files: `cashpilot/categorizer.py`, `tests/test_categorizer.py`, `gui/transactions_page.py` (new), `app.py`, `tests/test_gui.py`, plus a one-line fix to `templates/general_small_business.json`.
+  - **Step 17 — "How am I doing?" and "Will I run out of cash?":** built 2026-12-04, waiting for my test confirmation. 413 tests pass. Files: `gui/performance_page.py` (new), `gui/cash_page.py` (new), `gui/widgets.py`, `app.py`, `tests/test_gui.py`.
 - **Rubric checklist (§14.6) status:**
   - **Done:** purpose & user shown in the app and README; ≥3 connected actions; uses data; lasting output; ≥2 rules; foreseeable problems handled; tests plus TESTING.md (screenshots still to add); only stdlib + pandas + seaborn; sample data and sample reports included; disclaimer and assumptions shown.
   - **Still open:** the public GitHub repo with the fresh-clone check from GitHub (items 2–4 above), and DEVLOG completeness (item 6 above).
@@ -941,3 +942,31 @@ Submit as PDF or Word.
         - The search text is kept after a change.
       - **Layout:** the controls are packed below the tables first, so the tables shrink in a small window. The layout test measures both tabs at 940x600.
     - **Template fix:** `general_small_business.json`'s description no longer says categories can be renamed or added.
+39. **"How am I doing?" and "Will I run out of cash?" (Step 17):**
+    - **Shared pieces** (`gui/widgets.py`):
+      - `level_line` is a badge plus text.
+      - `grid_table(parent, headings or None, rows)` is a plain table of labels. Row styles: bold (totals), indent (categories), muted. The first column is left-aligned, the rest right-aligned.
+      - `chart_image(parent, data_uri, max_width)` shows a `charts.py` PNG at full size, or 3/4, 2/3 or 1/2 size (Tk zoom/subsample) so it fits. `app.chart_width()` = the window width − the menu − 120 (the starting width if the window isn't drawn yet).
+      - Charts are made by `cashpilot/charts.py`, imported only when the first chart is drawn (about 0.7 s), and drawn after the page is on screen (`after_idle`), only for the tab being shown.
+    - **App:** `app.WINDOW_SIZE`, `SMALLEST_SIZE` and `MENU_WIDTH` are named constants. `ACTION_PAGES` holds (page, options), so the home screen's budget buttons open "How am I doing?" on its Budget vs actual tab.
+    - **"How am I doing?"** (`gui/performance_page.py`):
+      - **Month picker:** every month in the data, newest first. It opens on the latest complete month (or the last month, labeled partial). The page is rebuilt for the chosen month and keeps the current tab.
+      - **Summary first:** revenue vs last month, net cash income and net margin, each margin vs its target (GOOD / WARNING / NO DATA YET line), the budget status, and a note with a "Sort them" button when uncategorized money is left out.
+      - **Tabs:**
+        - **Profit & loss:** `pl_rows` follows §6.2 and the terminal's layout: this month, last month, $ change, %, and margins in "pts". Then the memo lines, the uncategorized note, the cash-basis note, and the "Where the money went" chart.
+        - **Budget vs actual:** the status line, the thresholds, and a table (Category, Budget, Actual, Difference "+$X (+Y%)", Status) with Revenue and Costs sections. "Edit budget", a "What's this?" (budget, variance), and the chart.
+        - **Trend:** up to 12 complete months to the chosen month, a summary sentence, an Average row, and the chart.
+        - **Industry KPIs:** margins vs targets, then the template's KPIs with their descriptions and notes (burn and runway from `forecast.cash_position`).
+      - **Budget editor** (`editing=True`) on the Budget vs actual tab:
+        - a box per budgetable category (revenue first), with its type and recent 3-month average
+        - "Fill in suggestions from your recent months" (`suggest_budget`; capex left empty), used automatically when there's no budget yet
+        - "Change all by %: revenue / spending" + Apply (`adjust_budget`, −100 to 1000)
+        - Save: empty or 0 means no budget; not a number or below $0 lists every problem. An unchanged budget says "No changes to save" and isn't logged. Otherwise `save_budget` logs `budget_saved` with "Budget edited: Category: $old -> $new; …" (the first 3, then "and N more"), and the page shows "Budget saved."
+    - **"Will I run out of cash?"** (`gui/cash_page.py`):
+      - the answer = `insights.cash_card` (the same words and level as Home)
+      - **"The numbers":** cash now; the average month (in minus out) with its period; the burn rate (if burning); the runway with its level ("5.0 months (under your 6-month warning level)", or "No limit…"); the safety cushion; when it falls below the cushion (or "already below now"); when it runs out (or "Not in the next 12 months"); and cash at the end of the forecast
+      - the forecast chart
+      - **"Assumptions behind this forecast"**, always shown
+      - "Show / Hide month by month": cash in, cash out, net, cash at month end, and "below cushion" / "below $0"
+      - With no complete month, it says a forecast needs one and offers Import.
+    - **The layout test** now covers 15 screens (every tab, the budget editor, both cash pages with the table open). It also checks charts, not just text.

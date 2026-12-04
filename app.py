@@ -32,12 +32,17 @@ from cashpilot.profile import ProfileError
 from cashpilot.scenarios import ScenarioError
 from cashpilot.storage import StorageError
 from gui import widgets
+from gui.cash_page import CashPage
 from gui.home_page import HomePage
 from gui.import_page import ImportPage
+from gui.performance_page import PerformancePage
 from gui.start_page import StartPage
 from gui.transactions_page import TransactionsPage
 
 WINDOW_TITLE = "CashPilot"
+WINDOW_SIZE = (1180, 780)          # width, height when the window opens
+SMALLEST_SIZE = (940, 600)         # the window can't be made smaller than this
+MENU_WIDTH = 250                   # the left-hand menu
 ERROR_LOG_NAME = "error_log.txt"
 
 # The same wording as reports.DISCLAIMER (a test checks they match).
@@ -64,10 +69,12 @@ PAGES = [
     ("activity", "Activity history", 18, "option 10 (Activity history)"),
     ("settings", "Settings", 19, "option 11 (Settings)"),
 ]
-BUILT_PAGES = {"home": HomePage, "import": ImportPage, "transactions": TransactionsPage}
+BUILT_PAGES = {"home": HomePage, "import": ImportPage, "transactions": TransactionsPage,
+               "performance": PerformancePage, "cash": CashPage}
 
-# Buttons on the home screen name what they open; "budget" lives on "How am I doing?".
-ACTION_PAGES = {"budget": "performance"}
+# Buttons on the home screen name what they open: (page, options for the page).
+# The budget lives on the "Budget vs actual" tab of "How am I doing?".
+ACTION_PAGES = {"budget": ("performance", {"tab": "budget"})}
 
 # Errors the owner can understand and fix, with the heading shown for each.
 FRIENDLY_ERRORS = [
@@ -121,8 +128,8 @@ class CashPilotApp:
         self.menu_buttons = {}
         widgets.setup_style(root)
         root.title(WINDOW_TITLE)
-        root.geometry("1180x780")
-        root.minsize(940, 600)
+        root.geometry(f"{WINDOW_SIZE[0]}x{WINDOW_SIZE[1]}")
+        root.minsize(*SMALLEST_SIZE)
         root.report_callback_exception = self.report_error
         self.frame = None
         self.show_start()
@@ -218,7 +225,7 @@ class CashPilotApp:
     def build_menu(self, business):
         """The left-hand menu (and an empty area for the pages on the right)."""
         frame = self.replace_frame()
-        menu = tk.Frame(frame, background=widgets.SIDEBAR, width=250)
+        menu = tk.Frame(frame, background=widgets.SIDEBAR, width=MENU_WIDTH)
         menu.pack(side="left", fill="y")
         menu.pack_propagate(False)        # keep the menu's width fixed
         tk.Label(menu, text="CashPilot", font=widgets.HEADING, foreground="white",
@@ -241,7 +248,18 @@ class CashPilotApp:
 
     def go_to(self, action):
         """Open the page a home-screen button points to."""
-        self.show_page(ACTION_PAGES.get(action, action))
+        page, options = ACTION_PAGES.get(action, (action, {}))
+        self.show_page(page, **options)
+
+    def chart_width(self):
+        """
+        The widest a chart can be on a page right now, in pixels: the window
+        minus the menu, the page's margins, and the scrollbar.
+        """
+        width = self.root.winfo_width()
+        if width < SMALLEST_SIZE[0]:          # not drawn yet (e.g. in tests): the starting size
+            width = WINDOW_SIZE[0]
+        return width - MENU_WIDTH - 120
 
     def show_page(self, key, **options):
         """

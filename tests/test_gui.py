@@ -23,10 +23,11 @@ from pathlib import Path
 from tkinter import ttk
 
 import app
-from cashpilot import categorizer, glossary, insights, profile, storage
+from cashpilot import categorizer, forecast, glossary, insights, profile, statements, storage
 from cashpilot.profile import ProfileError
 from cashpilot.storage import StorageError
-from gui import home_page, import_page, start_page, transactions_page, widgets
+from gui import (cash_page, home_page, import_page, performance_page, start_page,
+                 transactions_page, widgets)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ANSWER_KEY = json.loads((PROJECT_ROOT / "sample_data" / "expected_totals.json").read_text())
@@ -652,6 +653,237 @@ class TestTransactionsPage(WindowTest):
         self.assertEqual(self.app.current_page, "transactions")
 
 
+class TestPerformancePage(WindowTest):
+    """How am I doing? Riverbend's Nov 2026 has the planted margin dip and Repairs overrun."""
+
+    def setUp(self):
+        super().setUp()
+        self.click("Riverbend Coffee Co.")
+        self.click("How am I doing?")
+
+    def page(self):
+        return self.app.content.winfo_children()[0]
+
+    def test_the_summary_comes_first(self):
+        shown = self.shown()
+        # The numbers from TESTING.md scenario 1 (sample_data/expected_totals.json).
+        for line in ("Nov 2026 in short", "(the latest complete month)",
+                     "Revenue: $41,138 (-29.9% vs Oct 2026)",
+                     "Net cash income: -$6,828 (net margin -16.6%)",
+                     "Gross margin 57.7% is below your 65% target.",
+                     "Net margin -16.6% is below your 8% target.",
+                     "1 category over budget and revenue below its budget.",
+                     "Uncategorized transactions aren't counted above until you sort them."):
+            self.assertIn(line, shown)
+        self.click("Sort them")
+        self.assertEqual(self.app.current_page, "transactions")
+
+    def test_the_profit_and_loss_tab(self):
+        data = app.load_business_data(self.app.folder)
+        pl = statements.monthly_pl(data["transactions"], data["types"], "2026-11")
+        before = statements.monthly_pl(data["transactions"], data["types"], "2026-10")
+        rows = performance_page.pl_rows(pl, before)
+        months = ANSWER_KEY["riverbend_coffee"]["months"]
+        november = months["2026-11"]["by_type"]["revenue"]
+        october = months["2026-10"]["by_type"]["revenue"]
+        self.assertEqual(rows[0], (["Revenue", f"${november:,.0f}", f"${october:,.0f}",
+                                    f"-${october - november:,.0f}",
+                                    f"{(november - october) / october * 100:.1f}%"], "bold"))
+        labels = [cells[0] for cells, _style in rows]
+        for label in ("Cost of goods sold", "Gross profit", "Gross margin", "Operating expenses",
+                      "Operating income", "Loan payments (debt service)", "Net cash income",
+                      "Net margin"):
+            self.assertIn(label, labels)
+        gross_margin = rows[labels.index("Gross margin")][0]
+        self.assertEqual(gross_margin[1], "57.7%")
+        shown = self.shown()
+        for text in ("Memo: cash that moved but isn't part of operating profit",
+                     "Equipment purchases", "Owner draws", "Repairs & Maintenance"):
+            self.assertIn(text, shown)
+
+    def test_pick_another_month(self):
+        self.page().month_choice.set("Oct 2026")
+        self.assertEqual(self.page().month, "2026-10")
+        self.assertIn("Oct 2026 in short", self.shown())
+        self.assertIn("(a complete month)", self.shown())
+
+    def test_the_budget_tab_and_its_chart(self):
+        page = self.page()
+        page.notebook.select(1)
+        page.draw_chart()
+        shown = self.shown()
+        self.assertIn("Repairs & Maintenance", shown)
+        self.assertIn("Over budget", shown)
+        self.assertIn("Under target", shown)
+        self.assertIn("budget", page.drawn)
+        images = [item for item in all_widgets(self.root)
+                  if isinstance(item, tk.Label) and item.cget("image")]
+        self.assertEqual(len(images), 1)
+        self.assertLessEqual(images[0].image.width(), self.app.chart_width())
+
+    def test_edit_and_save_the_budget(self):
+        self.page().notebook.select(1)
+        self.click("Edit budget")
+        page = self.page()
+        self.assertEqual(page.current_tab(), "budget")
+        old_rent = statements.load_budget(self.app.folder, page.types)["Rent"]
+        self.assertEqual(page.budget_boxes["Rent"].get(), performance_page.amount_text(old_rent))
+        page.budget_boxes["Rent"].set("$4,000")
+        page.budget_boxes["Marketing"].set("")                     # removes that budget
+        self.click("Save budget")
+        saved = statements.load_budget(self.app.folder, page.types)
+        self.assertEqual(saved["Rent"], 4000)
+        self.assertNotIn("Marketing", saved)
+        log = storage.read_audit_log(self.app.folder)[-1]
+        self.assertEqual(log["action"], "budget_saved")
+        self.assertIn(f"Rent: ${old_rent:,.2f} -> $4,000.00", log["details"])
+        self.assertIn("Budget saved.", self.shown())
+
+    def test_budget_problems_and_no_change(self):
+        self.page().open_editor()
+        self.page().budget_boxes["Rent"].set("abc")
+        self.page().budget_boxes["Utilities"].set("-5")
+        self.click("Save budget")
+        self.assertEqual(self.errors[-1], ("Please check the budget",
+                                           "Rent: \"abc\" isn't a number.\n"
+                                           "Utilities: a budget can't be below $0."))
+        self.click("Cancel")
+        self.page().open_editor()
+        entries = len(storage.read_audit_log(self.app.folder))
+        self.click("Save budget")
+        self.assertIn("No changes to save: your budget is the same.", self.shown())
+        self.assertEqual(len(storage.read_audit_log(self.app.folder)), entries)
+
+    def test_suggestions_and_percent_changes(self):
+        self.page().open_editor()
+        page = self.page()
+        self.click("Fill in suggestions from your recent months")
+        data = app.load_business_data(self.app.folder)
+        recent = statements.complete_months(data["transactions"])[-3:]
+        suggested = statements.suggest_budget(data["transactions"], data["types"], recent)
+        self.assertEqual(page.budget_boxes["Card Sales"].get(),
+                         performance_page.amount_text(suggested["Card Sales"]))
+        self.assertEqual(page.budget_boxes["Equipment Purchases"].get(), "")   # one-time: no
+        page.revenue_pct.set("10")
+        page.spending_pct.set("-5")
+        self.click("Apply")
+        self.assertEqual(page.budget_boxes["Card Sales"].get(),
+                         performance_page.amount_text(round(suggested["Card Sales"] * 1.1)))
+        self.assertEqual(page.budget_boxes["Rent"].get(),
+                         performance_page.amount_text(round(suggested["Rent"] * 0.95)))
+        page.revenue_pct.set("lots")
+        self.click("Apply")
+        self.assertEqual(self.errors[-1][1], "Revenue % must be a number from -100 to 1000.")
+
+    def test_no_budget_yet(self):
+        (self.app.folder / storage.BUDGET_FILE).unlink()
+        self.click("Home")
+        self.click("Set a budget")                            # the home screen's next step
+        self.assertEqual((self.app.current_page, self.page().current_tab()),
+                         ("performance", "budget"))
+        self.assertIn("No budget yet.", self.shown())
+        self.click("Set up my budget")
+        self.assertTrue(self.page().budget_boxes["Card Sales"].get())   # filled in for you
+        self.click("Save budget")
+        self.assertTrue(statements.load_budget(self.app.folder, self.page().types))
+
+    def test_trend_and_kpis(self):
+        page = self.page()
+        page.notebook.select(2)
+        shown = self.shown()
+        self.assertIn("Average", shown)
+        self.assertIn("Dec 2025", shown)                     # 12 months up to Nov 2026...
+        self.assertNotIn("Nov 2025", shown)                  # ...so not the 13th month back
+        page.notebook.select(3)
+        data = app.load_business_data(self.app.folder)
+        for kpi in data["template"]["kpis"]:
+            self.assertTrue(any(text.startswith(kpi["label"] + ": ") for text in self.shown()))
+
+    def test_no_transactions_yet(self):
+        profile.create_business(profile.new_profile("Corner Cafe", "coffee_shop", 0,
+                                                    "2026-12-01"), self.businesses)
+        self.app.open_business(storage.business_folder("corner_cafe", self.businesses))
+        self.click("How am I doing?")
+        self.assertIn("No transactions yet. Import a bank file first.", self.shown())
+
+    def test_helpers(self):
+        self.assertEqual(performance_page.signed_money(1234), "+$1,234")
+        self.assertEqual(performance_page.signed_money(-50), "-$50")
+        self.assertEqual(performance_page.amount_text(1500.5), "1,500.50")
+        self.assertEqual(performance_page.budget_changes_text(
+            {"Rent": 1500.0, "Marketing": 300.0}, {"Rent": 1600.0, "Utilities": 250.0}),
+            "Budget edited: Rent: $1,500.00 -> $1,600.00; Marketing: $300.00 -> no budget; "
+            "Utilities: no budget -> $250.00")
+
+
+class TestCashPage(WindowTest):
+    """Will I run out of cash? Nimbus is burning cash with about 5 months left."""
+
+    def setUp(self):
+        super().setUp()
+        self.click("Nimbus Labs")
+        self.click("Will I run out of cash?")
+
+    def page(self):
+        return self.app.content.winfo_children()[0]
+
+    def test_the_answer_numbers_and_assumptions(self):
+        shown = self.shown()
+        for text in ("WARNING", "$314,201 in the bank: about 5.0 months at your current pace.",
+                     "Runway", "5.0 months (under your 6-month warning level)",
+                     "Burn rate (cash used a month)", "$62,326", "Falls below the cushion",
+                     "Feb 2027", "Runs out of cash", "May 2027"):
+            self.assertIn(text, shown)
+        data = app.load_business_data(self.app.folder)
+        result = forecast.build_forecast(data["profile"], data["transactions"], data["types"],
+                                         data["settings"])
+        for line in result["assumptions"]:
+            self.assertIn("- " + line, shown)
+
+    def test_the_chart(self):
+        self.assertIn("Drawing the chart...", self.shown())
+        self.page().draw_chart()
+        self.assertNotIn("Drawing the chart...", self.shown())
+        images = [item for item in all_widgets(self.root)
+                  if isinstance(item, tk.Label) and item.cget("image")]
+        self.assertEqual(len(images), 1)
+
+    def test_month_by_month(self):
+        self.click("Show month by month")
+        shown = self.shown()
+        self.assertEqual(shown.count("below cushion") + shown.count("below $0"), 10)
+        self.assertIn("Dec 2026", shown)
+        self.click("Hide month by month")
+        self.assertNotIn("below cushion", self.shown())
+
+    def test_cash_flow_positive(self):
+        self.click("Switch business")
+        self.click("Brightpath Agency")
+        self.click("Will I run out of cash?")
+        shown = self.shown()
+        self.assertIn("GOOD", shown)
+        self.assertIn("No limit: more comes in than goes out", shown)
+        self.assertIn("Not in the next 12 months", shown)
+
+    def test_no_complete_month_yet(self):
+        folder = profile.create_business(profile.new_profile("Corner Cafe", "coffee_shop", 0,
+                                                             "2026-11-09"), self.businesses)
+        storage.save_transactions(folder, [{
+            "date": "2026-11-10", "description": "CARD SALES", "amount": 100.0,
+            "counterparty": "", "account": "", "category": "Card Sales"}])
+        self.app.open_business(folder)
+        self.click("Will I run out of cash?")
+        self.assertIn("CashPilot needs at least one complete month of transactions to make a "
+                      "forecast.", self.shown())
+
+    def test_runway_text(self):
+        settings = storage.load_config()
+        result = {"runway_months": 2.04}
+        self.assertEqual(cash_page.runway_text(result, settings),
+                         "2.0 months (under your 3-month critical level)")
+        self.assertEqual(cash_page.runway_text({"runway_months": 9.0}, settings), "9.0 months")
+
+
 def measure_layout(businesses_dir):
     """
     Open the window at its smallest allowed size (invisible: fully transparent),
@@ -670,9 +902,9 @@ def measure_layout(businesses_dir):
     def cut_off():
         for _ in range(3):
             root.update()
-        return [item.cget("text") for item in all_widgets(root)
+        return [item.cget("text") or "(a chart)" for item in all_widgets(root)
                 if isinstance(item, (tk.Label, ttk.Button)) and item.winfo_ismapped()
-                and item.cget("text")
+                and (item.cget("text") or item.cget("image"))
                 and (item.winfo_reqwidth() > item.winfo_width() + 2
                      or item.winfo_reqheight() > item.winfo_height() + 2)]
 
@@ -698,6 +930,19 @@ def measure_layout(businesses_dir):
     results["transactions: to sort"] = cut_off()
     window.content.winfo_children()[0].notebook.select(1)
     results["transactions: all"] = cut_off()
+    window.show_page("performance")
+    page = window.content.winfo_children()[0]
+    for number, (key, _label) in enumerate(performance_page.TABS):
+        page.notebook.select(number)
+        results[f"how am I doing: {key}"] = cut_off()
+    page.open_editor()
+    results["how am I doing: budget editor"] = cut_off()
+    for slug in ("riverbend_coffee", "nimbus_labs"):
+        window.show_start()
+        window.open_sample(slug)
+        window.show_page("cash")
+        window.content.winfo_children()[0].toggle_months()
+        results[f"cash: {slug}"] = cut_off()
     root.destroy()
     print(json.dumps(results))
 
@@ -717,7 +962,7 @@ class TestLayout(unittest.TestCase):
                 self.fail("The layout check didn't finish within 2 minutes.")
         self.assertEqual(finished.returncode, 0, finished.stderr)
         results = json.loads(finished.stdout.strip().splitlines()[-1])
-        self.assertEqual(len(results), 8)
+        self.assertEqual(len(results), 15)
         for screen, cut in results.items():
             self.assertEqual(cut, [], screen)
 

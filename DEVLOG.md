@@ -1338,3 +1338,55 @@ asked it to fix the general template's description however it thought best.
   a box to close (Brain Fry: fewer interruptions).
 - **"Uncategorized" can't be chosen as a category.** The rules would sort the transaction
   again the next time the business is opened, which would be confusing.
+
+## 2026-12-04 - Step 17: "How am I doing?" and "Will I run out of cash?" in the window
+
+**What I asked the coding agent to do:** Build the two main money pages in the window: budget
+and performance (Feature 3) and the cash forecast (Feature 4), with charts.
+
+**What was built:**
+- `gui/performance_page.py` (new), "How am I doing?":
+  - Pick any month; it opens on the latest complete one.
+  - A short summary comes first: revenue vs last month, profit, margins vs my targets, and the
+    budget status.
+  - Then four tabs: Profit & loss, Budget vs actual, Trend, and Industry KPIs, each with its
+    chart.
+  - The budget editor lives on the Budget vs actual tab. I can type each category's monthly
+    budget, fill in suggestions from my last 3 months, or raise or lower everything by a
+    percentage, then save. The activity history records exactly what changed.
+- `gui/cash_page.py` (new), "Will I run out of cash?":
+  - the answer first (the same words as the home screen)
+  - the key numbers (runway, burn rate, safety cushion, when cash falls below it or runs out)
+  - the forecast chart
+  - the assumptions, always shown
+  - the month-by-month table if I ask for it
+- `gui/widgets.py`: a simple table and a chart viewer that shrinks charts to fit a small
+  window.
+- `app.py`: the two pages are built; the home screen's budget buttons open the Budget tab.
+- 17 new window tests. 413 tests pass in total.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **The layout check caught two more real problems** at the smallest window size: the
+  budget editor's percentage row was too wide, and a label on the cash page was squeezed.
+  The row was split in two and the labels shortened. The layout check now covers 15 screens,
+  including the charts.
+- **A wrong number in a test, from the agent.** The agent typed October's revenue for
+  Riverbend from memory ($58,683) instead of looking it up. The app's $58,644 was right. The
+  test now reads both months from the answer key (`expected_totals.json`), so it can't drift.
+- **A test check that could never fail,** again from the agent. It was caught and replaced with
+  a real one (the 12-month trend must start at Dec 2025, not Nov 2025).
+- **Charts and window size:** a chart drawn before the window had its final size could come
+  out too wide. In the real app the window is sized before any page opens, so this only
+  affected a test script, and the check now measures after the window is sized.
+
+**Decisions made and why:**
+- **Summary first, details in tabs** (Brain Fry): the owner sees the few numbers that matter,
+  and opens a tab only if they want more.
+- **Charts are drawn only when their tab is opened,** after the page is on screen, so pages
+  open instantly. The chart library takes about a second to load the first time.
+- **The cash page reuses the home screen's wording,** so the two never disagree, and the
+  assumptions are always shown (a spec requirement).
+- **The budget editor shows the recent 3-month average next to each box,** so the owner can
+  set realistic numbers without calculating anything.

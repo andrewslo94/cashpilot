@@ -138,6 +138,77 @@ def panel(parent, padding=16):
                     highlightthickness=1, padx=padding, pady=padding)
 
 
+def level_line(parent, level, content, font=BODY, **pack_options):
+    """A line of text with a level badge in front (e.g. WARNING), packed full width."""
+    line = tk.Frame(parent, background=parent.cget("background"))
+    line.pack(fill="x", **pack_options)
+    badge(line, level).pack(side="left", anchor="n", padx=(0, 8))
+    WrapLabel(line, text=content, font=font).pack(side="left", fill="x", expand=True)
+    return line
+
+
+# ---------------------------------------------------------------------------
+# Tables and charts
+# ---------------------------------------------------------------------------
+
+def grid_table(parent, headings, rows):
+    """
+    A simple table of text. `headings` are the column titles (None for a
+    table without them); `rows` is a list of (cells, style), where style is
+    None, "bold" (a total), "indent" (a category under a total), or "muted".
+    The first column is left-aligned and the others (numbers) right-aligned.
+    """
+    background = parent.cget("background")
+    table = tk.Frame(parent, background=background)
+    table.columnconfigure(0, weight=1)
+    if headings:
+        for column, heading in enumerate(headings):
+            tk.Label(table, text=heading, font=SMALL_BOLD, foreground=MUTED,
+                     background=background, anchor="w" if column == 0 else "e").grid(
+                row=0, column=column, sticky="ew", padx=(0 if column == 0 else 14, 0),
+                pady=(0, 3))
+        tk.Frame(table, background=BORDER, height=1).grid(
+            row=1, column=0, columnspan=len(headings), sticky="ew", pady=(0, 3))
+    for number, (cells, style) in enumerate(rows, start=2):
+        font = BOLD if style == "bold" else BODY
+        color = MUTED if style == "muted" else TEXT
+        for column, cell in enumerate(cells):
+            if column == 0:
+                padx = (18 if style == "indent" else 0, 0)
+            else:
+                padx = (14, 0)
+            tk.Label(table, text=cell, font=font, foreground=color, background=background,
+                     anchor="w" if column == 0 else "e").grid(
+                row=number, column=column, sticky="ew", padx=padx, pady=1)
+    return table
+
+
+# Ways to shrink a chart that's too wide: (zoom, subsample) = 1, 3/4, 2/3, 1/2 of its size.
+CHART_SCALES = [(1, 1), (3, 4), (2, 3), (1, 2)]
+
+
+def chart_image(parent, data_uri, max_width):
+    """
+    Show a chart made by cashpilot/charts.py (a PNG as a data URI), shrunk if
+    it's wider than `max_width` pixels. Returns the label holding it, or a
+    short note if there was nothing to draw (data_uri is None).
+    """
+    background = parent.cget("background")
+    if data_uri is None:
+        return WrapLabel(parent, text="No chart: there's nothing to draw yet.", color=MUTED)
+    image = tk.PhotoImage(master=parent, data=data_uri.split(",", 1)[1])
+    zoom, shrink = CHART_SCALES[-1]
+    for option in CHART_SCALES:
+        if image.width() * option[0] / option[1] <= max_width:
+            zoom, shrink = option
+            break
+    if (zoom, shrink) != (1, 1):
+        image = image.zoom(zoom).subsample(shrink)
+    label = tk.Label(parent, image=image, background=background)
+    label.image = image        # keep the image; Python would delete it otherwise
+    return label
+
+
 # ---------------------------------------------------------------------------
 # A page that scrolls when it's taller than the window
 # ---------------------------------------------------------------------------
