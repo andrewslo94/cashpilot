@@ -40,9 +40,11 @@ from gui.cash_page import CashPage
 from gui.home_page import HomePage
 from gui.import_page import ImportPage
 from gui.performance_page import PerformancePage
+from gui.settings_page import SettingsPage
 from gui.share_page import SharePage
 from gui.start_page import StartPage
 from gui.transactions_page import TransactionsPage
+from gui.what_if_page import WhatIfPage
 
 WINDOW_TITLE = "CashPilot"
 WINDOW_SIZE = (1180, 780)          # width, height when the window opens
@@ -76,7 +78,8 @@ PAGES = [
 ]
 BUILT_PAGES = {"home": HomePage, "import": ImportPage, "transactions": TransactionsPage,
                "performance": PerformancePage, "cash": CashPage, "attention": AttentionPage,
-               "share": SharePage, "activity": ActivityPage, "afford": AffordPage}
+               "share": SharePage, "activity": ActivityPage, "afford": AffordPage,
+               "what_if": WhatIfPage, "settings": SettingsPage}
 
 # Buttons on the home screen name what they open: (page, options for the page).
 # The budget lives on the "Budget vs actual" tab of "How am I doing?".

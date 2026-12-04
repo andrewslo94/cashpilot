@@ -1478,3 +1478,54 @@ file-count rule: 19a is the Decision lab (Feature 6), 19b is What if…? and Set
   investors.
 - **Every problem with the typed answers is listed at once,** so the owner fixes them in one
   go.
+
+## 2026-12-04 - Step 19b: "What if…?" and Settings in the window (feature parity reached)
+
+**What I asked the coding agent to do:** Build "What if…?" (Feature 7) and Settings (the rest
+of Feature 1) in the window, the last core features missing there.
+
+**What was built:**
+- `gui/what_if_page.py` (new):
+  - The current pace first, then three tabs.
+  - **Preset scenarios:** one button each for the 8 presets (revenue -10/-20/-30%, largest
+    customer leaves, rent +10%, payroll +15%, an emergency expense with its own amount box,
+    interest rates +2 points).
+  - **Build your own:** revenue %, up to three cost categories, a one-time cost, and a new
+    monthly cost.
+  - **Saved scenarios.**
+  - Every result shows what changes, the current pace next to the scenario, a summary with
+    its level (GOOD / WARNING / CRITICAL), any notes, the assumptions, and Save.
+- `gui/settings_page.py` (new), four tabs:
+  - **Business profile:** name, opening cash and its date, margin targets.
+  - **Alerts & assumptions:** every threshold, showing which are my own, with "Use standard"
+    to go back.
+  - **Loans:** add or remove.
+  - **Budget:** a link to the budget editor.
+  - Everything is checked before saving and recorded in the activity history.
+- `app.py`: both pages are built. All 8 core features now work in the window; only the
+  monthly check-in (Step 20) is left.
+- 17 new window tests. 460 tests pass in total.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **TESTING.md's Brightpath numbers match in the window:** "Largest customer leaves" takes
+  net cash flow from +$7,723 to -$19,277 a month, with 8.9 months of runway, below the cushion
+  in Mar 2027, and out of cash in Aug 2027. Nimbus gets a clear "isn't available: it needs
+  customer names" instead. Tests check both.
+- **The layout check found two more problems at the smallest window size:**
+  - The settings' names were squeezed by the "your own value" column, so that note moved to
+    a small line under each name.
+  - A long loan description squeezed its Remove button to nothing, so the button is now
+    placed first.
+  - Both fixed; the check now covers 26 screens.
+
+**Decisions made and why:**
+- **The level of a scenario follows the same rule as the terminal version** (running out of
+  cash is critical; otherwise the runway and cushion levels), and a test checks they agree.
+- **The type of business can't be changed in Settings,** because the categories and rules come
+  from it. Changing it would leave transactions in categories the new type doesn't have.
+- **Removing a loan asks first** (the default is Cancel), because the forecast changes when a
+  loan's payments disappear.
+- **The budget editor stays in one place** ("How am I doing?" → Budget vs actual); Settings
+  links to it, rather than keeping a second copy.

@@ -611,7 +611,8 @@ Submit as PDF or Word.
   - **Step 17 — "How am I doing?" and "Will I run out of cash?":** done 2026-12-04. 413 tests pass. Files: `gui/performance_page.py` (new), `gui/cash_page.py` (new), `gui/widgets.py`, `app.py`, `tests/test_gui.py`.
   - **Step 18 — "What needs my attention?", "Share a report", "Activity history":** done 2026-12-04. 430 tests pass. Files: `gui/attention_page.py`, `gui/share_page.py`, `gui/activity_page.py` (all new), `app.py`, `tests/test_gui.py`. With this, features 1–5 and 8 and the cross-cutting pieces work in the window; Step 19 adds the Decision lab, What if…? and Settings.
   - Step 19 is split (file limit): **19a** = "Can I afford it?" and the full Decision lab (Feature 6); **19b** = "What if…?" (Feature 7) and Settings (the rest of Feature 1).
-  - **Step 19a — "Can I afford it?" (quick check + Advanced Decision lab + saved decisions):** built 2026-12-04, waiting for my test confirmation. 443 tests pass. Files: `gui/afford_page.py`, `gui/decision_lab.py` (both new), `app.py`, `gui/widgets.py`, `tests/test_gui.py`, plus small fixes to `gui/cash_page.py`, `gui/performance_page.py` (cancel a waiting chart when the page closes) and `gui/transactions_page.py` (a shorter checkbox label), found by stronger checks.
+  - **Step 19a — "Can I afford it?" (quick check + Advanced Decision lab + saved decisions):** done 2026-12-04. 443 tests pass. Files: `gui/afford_page.py`, `gui/decision_lab.py` (both new), `app.py`, `gui/widgets.py`, `tests/test_gui.py`, plus small fixes to `gui/cash_page.py`, `gui/performance_page.py` (cancel a waiting chart when the page closes) and `gui/transactions_page.py` (a shorter checkbox label), found by stronger checks.
+  - **Step 19b — "What if…?" and Settings:** built 2026-12-04, waiting for my test confirmation. 460 tests pass. Files: `gui/what_if_page.py`, `gui/settings_page.py` (both new), `app.py`, `tests/test_gui.py`. **Feature parity reached:** all 8 core features work in the windowed app; only the Monthly check-in (Step 20) is still "Not built yet".
 - **Rubric checklist (§14.6) status:**
   - **Done:** purpose & user shown in the app and README; ≥3 connected actions; uses data; lasting output; ≥2 rules; foreseeable problems handled; tests plus TESTING.md (screenshots still to add); only stdlib + pandas + seaborn; sample data and sample reports included; disclaimer and assumptions shown.
   - **Still open:** the public GitHub repo with the fresh-clone check from GitHub (items 2–4 above), and DEVLOG completeness (item 6 above).
@@ -1018,3 +1019,27 @@ Submit as PDF or Word.
     - **Fixes found by stronger checks:**
       - The money pages now cancel a chart that's waiting to be drawn when the page closes (`pending_chart`, `draw_first_chart`, `destroy`). Before, closing a page quickly could leave a stray "invalid command name …draw_chart" message (seen in test output).
       - The layout test also measures checkboxes and choice buttons now, which found the Transactions checkbox cut off at 940x600 (now "Save a rule for future imports"). It covers 21 screens.
+42. **"What if…?" and Settings (Step 19b):**
+    - **"What if…?"** (`gui/what_if_page.py`):
+      - "Current pace:" (cash, net cash flow, runway, cushion) from `scenarios.baseline`, and a "What's this?" (stress test, net cash flow, runway, cushion, DSCR)
+      - Tabs: Preset scenarios · Build your own · Saved scenarios. Without a complete month, only Saved scenarios is shown, with Import offered.
+      - **Presets:** one button per `scenarios.PRESETS`. The emergency expense reads the amount box next to its button (missing → "Please check your answers"). A preset that can't run here (no customer names, no rent category) shows "That scenario can't run" with the reason (ScenarioError via `app.report_error`).
+      - **Build your own:** name (default "My scenario"), revenue %, up to 3 cost categories (drop-down "Category (about $X a month)" + %), a one-time cost, and a new monthly cost. A % without a category is a problem. The ranges are checked by `scenarios.custom`.
+      - **Each result** (`show_result`):
+        - the name
+        - "What changes" (`result["changes"]`)
+        - Current pace vs Scenario (`comparison_rows`: net cash income, net cash flow, runway, below the cushion, cash runs out, DSCR, cash at the end)
+        - the summary with its level (`scenario_level`, the terminal's rule with "ok" → good, tested against `main.scenario_level`)
+        - notes (e.g. the +2 points rate notes, using `latest_proposed_loan` from saved decisions)
+        - the assumptions, and "Save this scenario"
+        - Saving uses `scenario_record` + `save_scenario` (logged), then shows the Saved tab with a GOOD "Saved …" line.
+      - **Saved scenarios:** newest first; choosing one shows it the same way, with its saved date.
+    - **Settings** (`gui/settings_page.py`):
+      - **Business profile:** the five `profile.EDITABLE_FIELDS` plus a read-only line about the type of business.
+        - The page checks the name (`name_problem` with own_slug), numbers, and the date (`ui.parse_date`), listing every problem. Only changed values go to `update_profile`, which checks the rest (e.g. targets 0–100 → "That couldn't be saved") and logs `settings_changed`.
+        - A rename reopens the business, so the menu and title show the new name; the folder keeps its name.
+        - Nothing changed → "No changes to save."
+      - **Alerts & assumptions:** every `SETTING_RULES` entry: its label, with a box holding the value in use. An overridden value shows "Your own value (standard: X)" and a "Use standard" button (`update_profile(..., {key: None})`). "Save changes" reads whole numbers where the rule says int and saves only changed values, with `config` so cross-checks run (e.g. "Runway warning level must be at least the critical level.").
+      - **Loans:** each loan (`loan_text`) with Remove (confirmed with `app.ask_choice`, default cancel), and an "Add a loan" form (name, balance, rate, monthly payment, months left, variable rate) checked by `profile.new_loan` and saved by `add_loan` / `remove_loan` (logged).
+      - **Budget:** "Edit my budget" opens "How am I doing?" on the Budget tab in the editor.
+    - **The layout test** covers 26 screens. It found and fixed: setting names squeezed by the "your own" column (now a small line under each name), and the loan Remove button squeezed by a long description (now packed first).

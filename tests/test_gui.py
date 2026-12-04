@@ -25,12 +25,12 @@ from unittest import mock
 
 import app
 from cashpilot import (categorizer, decisions, forecast, glossary, insights, profile, risk,
-                       statements, storage)
+                       scenarios, statements, storage)
 from cashpilot.profile import ProfileError
 from cashpilot.storage import StorageError
 from gui import (activity_page, afford_page, attention_page, cash_page, decision_lab,
-                 home_page, import_page, performance_page, share_page, start_page,
-                 transactions_page, widgets)
+                 home_page, import_page, performance_page, settings_page, share_page,
+                 start_page, transactions_page, what_if_page, widgets)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ANSWER_KEY = json.loads((PROJECT_ROOT / "sample_data" / "expected_totals.json").read_text())
@@ -1283,6 +1283,225 @@ class TestAffordPage(WindowTest):
         self.assertEqual(problems, ["Months must be a whole number."])
 
 
+class TestWhatIfPage(WindowTest):
+    """What if...? The presets, your own scenario, and saved scenarios."""
+
+    def open(self, sample):
+        self.click(sample)
+        self.click("What if...?")
+        return self.app.content.winfo_children()[0]
+
+    def page(self):
+        return self.app.content.winfo_children()[0]
+
+    def test_largest_customer_leaves(self):
+        self.open("Brightpath Agency")
+        self.click("Largest customer leaves")
+        shown = self.shown()
+        # TESTING.md scenario 2 (Brightpath).
+        for text in ("Largest customer leaves (Lumen Health Partners)", "+$7,723", "-$19,277",
+                     "no limit", "8.9 mo", "Mar 2027", "Aug 2027", "CRITICAL"):
+            self.assertIn(text, shown)
+        self.click("Save this scenario (for your reports)")
+        self.assertEqual(self.page().notebook.index("current"), 2)          # Saved scenarios
+        saved = scenarios.load_scenarios(self.app.folder)
+        self.assertEqual(saved[0]["name"], "Largest customer leaves (Lumen Health Partners)")
+        self.assertEqual(storage.read_audit_log(self.app.folder)[-1]["action"], "scenario_saved")
+        self.assertTrue(any(text.startswith("Largest customer leaves (Lumen Health Partners): "
+                                            "average net cash flow would go from $7,723 to "
+                                            "-$19,277 a month.") for text in self.shown()))
+
+    def test_a_preset_that_cant_run_here(self):
+        self.open("Nimbus Labs")                    # Stripe deposits have no customer names
+        self.click("Largest customer leaves")
+        heading, message = self.errors[-1]
+        self.assertEqual(heading, "That scenario can't run")
+        self.assertTrue(message.startswith("This scenario isn't available: it needs customer "
+                                           "names"))
+
+    def test_the_emergency_needs_an_amount(self):
+        page = self.open("Nimbus Labs")
+        self.click("One-time emergency expense")
+        self.assertEqual(self.errors[-1][0], "Please check your answers")
+        page.emergency_amount.set("$50,000")
+        self.click("One-time emergency expense")
+        self.assertIn("One-time emergency expense of $50,000", self.shown())
+
+    def test_higher_rates_with_no_loans(self):
+        self.open("Brightpath Agency")
+        self.click("Interest rates +2 points")
+        self.assertIn("You have no loans and there's no saved proposed loan, so higher interest "
+                      "rates wouldn't change anything.", self.shown())
+
+    def test_the_level_matches_the_terminal_version(self):
+        import main
+        for sample in ("Riverbend Coffee Co.", "Nimbus Labs", "Brightpath Agency"):
+            with self.subTest(sample=sample):
+                if self.app.folder is not None:
+                    self.click("Switch business")
+                page = self.open(sample)
+                self.click("Revenue -30%")
+                metrics, settings = page.result["scenario"], page.data["settings"]
+                terminal = main.scenario_level(metrics, settings)
+                self.assertEqual(what_if_page.scenario_level(metrics, settings),
+                                 "good" if terminal == "ok" else terminal)
+
+    def test_build_your_own(self):
+        page = self.open("Nimbus Labs")
+        page.notebook.select(1)
+        page.custom["name"].set("Tough quarter")
+        page.custom["revenue_pct"].set("-15")
+        cloud = next(label for label in page.cost_labels if label.startswith("Cloud Hosting"))
+        page.cost_rows[0][0].set(cloud)
+        page.cost_rows[0][1].set("20")
+        page.custom["monthly"].set("1,000")
+        self.click("Run my scenario")
+        shown = self.shown()
+        self.assertIn("Tough quarter", shown)
+        self.assertTrue(any(text.startswith("- Revenue -15%") for text in shown))
+        self.assertTrue(any(text.startswith("- Cloud Hosting +20%") for text in shown))
+        self.assertIn("- New cost of $1,000 every month.", shown)
+
+    def test_build_your_own_problems(self):
+        page = self.open("Nimbus Labs")
+        page.cost_rows[0][1].set("20")                    # a % without a category
+        self.click("Run my scenario")
+        self.assertEqual(self.errors[-1], ("Please check your answers",
+                                           "Choose the category for the 20% change."))
+        page.cost_rows[0][1].set("")
+        page.custom["revenue_pct"].set("2000")            # checked by scenarios.custom
+        self.click("Run my scenario")
+        self.assertEqual(self.errors[-1], ("That scenario can't run",
+                                           "Revenue change must be from -100% to +1,000%."))
+
+    def test_no_complete_month_yet(self):
+        profile.create_business(profile.new_profile("Corner Cafe", "coffee_shop", 0,
+                                                    "2026-12-01"), self.businesses)
+        self.app.open_business(storage.business_folder("corner_cafe", self.businesses))
+        self.click("What if...?")
+        self.assertIn("CashPilot needs at least one complete month of transactions before it "
+                      "can run scenarios.", self.shown())
+        self.assertEqual(self.page().notebook.index("end"), 1)          # only Saved scenarios
+
+
+class TestSettingsPage(WindowTest):
+    """Settings: the business profile, alerts and assumptions, loans, and the budget link."""
+
+    def setUp(self):
+        super().setUp()
+        self.click("Riverbend Coffee Co.")
+        self.click("Settings")
+
+    def page(self):
+        return self.app.content.winfo_children()[0]
+
+    def saved_profile(self):
+        return profile.load_profile(self.app.folder)
+
+    def test_change_a_target(self):
+        self.page().fields["target_net_margin_pct"].set("5")
+        self.click("Save changes")
+        self.assertEqual(self.saved_profile()["target_net_margin_pct"], 5)
+        self.assertIn("Saved your business profile.", self.shown())
+        log = storage.read_audit_log(self.app.folder)[-1]
+        self.assertEqual(log["action"], "settings_changed")
+        self.assertIn("Target net margin (%): 8 -> 5", log["details"])
+
+    def test_rename_the_business(self):
+        folder = self.app.folder
+        self.page().fields["business_name"].set("Riverbend Roasters")
+        self.click("Save changes")
+        self.assertEqual(self.app.folder, folder)                     # the folder stays
+        self.assertEqual(self.root.title(), "CashPilot - Riverbend Roasters")
+        self.assertIn("Riverbend Roasters", self.shown())             # in the menu too
+        self.assertEqual(self.app.current_page, "settings")
+
+    def test_profile_problems(self):
+        page = self.page()
+        page.fields["business_name"].set("")
+        page.fields["opening_cash_date"].set("2026-13-45")
+        self.click("Save changes")
+        self.assertEqual(self.errors[-1], ("Please check your answers",
+                                           "Business name can't be blank.\n"
+                                           "Opening cash date: \"2026-13-45\" isn't a date "
+                                           "(use YYYY-MM-DD)."))
+        page.fields["business_name"].set("Riverbend Coffee Co.")
+        page.fields["opening_cash_date"].set(self.saved_profile()["opening_cash_date"])
+        page.fields["target_gross_margin_pct"].set("150")            # checked by profile.py
+        self.click("Save changes")
+        self.assertEqual(self.errors[-1][0], "That couldn't be saved")
+        self.assertEqual(self.saved_profile()["target_gross_margin_pct"], 65)
+
+    def test_alerts_your_own_value_and_back_to_standard(self):
+        self.page().notebook.select(1)
+        self.page().setting_boxes["min_cash_cushion_months"].set("3")
+        self.click("Save changes", index=1)                           # the Alerts tab's button
+        self.assertEqual(self.saved_profile()["settings"]["min_cash_cushion_months"], 3)
+        self.assertIn("Saved 1 setting.", self.shown())
+        self.assertIn("Your own value (standard: 2)", self.shown())
+        self.page().use_standard("min_cash_cushion_months")
+        self.assertNotIn("min_cash_cushion_months", self.saved_profile()["settings"])
+        self.assertIn("Minimum cash cushion (months of expenses): back to the standard value.",
+                      self.shown())
+
+    def test_alert_problems(self):
+        page = self.page()
+        page.setting_boxes["forecast_lookback_months"].set("2.5")
+        self.click("Save changes", index=1)
+        self.assertEqual(self.errors[-1], ("Please check your answers",
+                                           "Forecast lookback (months) must be a whole number."))
+        page.setting_boxes["forecast_lookback_months"].set("3")
+        page.setting_boxes["runway_warning_months"].set("1")           # below critical (3)
+        self.click("Save changes", index=1)
+        self.assertEqual(self.errors[-1], ("That couldn't be saved",
+                                           "Runway warning level must be at least the critical "
+                                           "level."))
+        self.assertNotIn("runway_warning_months", self.saved_profile()["settings"])
+
+    def test_add_and_remove_a_loan(self):
+        before = len(self.saved_profile()["loans"])
+        page = self.page()
+        for key, value in (("name", "Van loan"), ("balance", "20,000"), ("rate", "8"),
+                           ("payment", "625"), ("months", "36")):
+            page.loan_boxes[key].set(value)
+        self.click("Add loan")
+        loans = self.saved_profile()["loans"]
+        self.assertEqual(len(loans), before + 1)
+        self.assertEqual(loans[-1]["name"], "Van loan")
+        self.assertIn('Added the loan "Van loan".', self.shown())
+        index = len(loans) - 1
+        self.answer = None                                             # Cancel
+        self.page().remove_loan(index)
+        self.assertEqual(len(self.saved_profile()["loans"]), before + 1)
+        self.answer = "remove"
+        self.page().remove_loan(index)
+        self.assertEqual(len(self.saved_profile()["loans"]), before)
+        self.assertIn('Removed the loan "Van loan".', self.shown())
+
+    def test_a_loan_with_problems(self):
+        page = self.page()
+        page.loan_boxes["name"].set("Bad loan")
+        self.click("Add loan")
+        self.assertEqual(self.errors[-1][0], "Please check your answers")
+        for key, value in (("balance", "-5"), ("rate", "8"), ("payment", "100"),
+                           ("months", "12")):
+            page.loan_boxes[key].set(value)
+        self.click("Add loan")                                         # checked by profile.py
+        self.assertEqual(self.errors[-1][0], "That couldn't be saved")
+
+    def test_the_budget_link(self):
+        self.click("Edit my budget")
+        page = self.page()
+        self.assertEqual((self.app.current_page, page.current_tab(), page.editing),
+                         ("performance", "budget", True))
+
+    def test_loan_text(self):
+        loan = profile.new_loan("Van loan", 20000, 8, 625, 36, True)
+        self.assertEqual(settings_page.loan_text(loan),
+                         "Van loan: $20,000 at 8.0%, $625.00/month, 36 months left, "
+                         "variable rate")
+
+
 def measure_layout(businesses_dir):
     """
     Open the window at its smallest allowed size (invisible: fully transparent),
@@ -1372,6 +1591,16 @@ def measure_layout(businesses_dir):
         page.raise_money.answers[key].set(value)
     page.raise_money.compare()
     results["can I afford it: raise money"] = cut_off()
+    window.show_start()
+    window.open_sample("brightpath_agency")
+    window.show_page("what_if")
+    window.content.winfo_children()[0].run_preset("top_customer")
+    results["what if: a preset's result"] = cut_off()
+    window.show_page("settings")
+    page = window.content.winfo_children()[0]
+    for number in range(len(settings_page.TABS)):
+        page.notebook.select(number)
+        results[f"settings: {settings_page.TABS[number][0]}"] = cut_off()
     root.destroy()
     print(json.dumps(results))
 
@@ -1391,7 +1620,7 @@ class TestLayout(unittest.TestCase):
                 self.fail("The layout check didn't finish within 2 minutes.")
         self.assertEqual(finished.returncode, 0, finished.stderr)
         results = json.loads(finished.stdout.strip().splitlines()[-1])
-        self.assertEqual(len(results), 21)
+        self.assertEqual(len(results), 26)
         for screen, cut in results.items():
             self.assertEqual(cut, [], screen)
 
