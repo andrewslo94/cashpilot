@@ -28,9 +28,9 @@ from cashpilot import (categorizer, decisions, forecast, glossary, insights, pro
                        scenarios, statements, storage)
 from cashpilot.profile import ProfileError
 from cashpilot.storage import StorageError
-from gui import (activity_page, afford_page, attention_page, cash_page, decision_lab,
-                 home_page, import_page, performance_page, settings_page, share_page,
-                 start_page, transactions_page, what_if_page, widgets)
+from gui import (activity_page, afford_page, attention_page, cash_page, check_in_page,
+                 decision_lab, home_page, import_page, performance_page, settings_page,
+                 share_page, start_page, transactions_page, what_if_page, widgets)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ANSWER_KEY = json.loads((PROJECT_ROOT / "sample_data" / "expected_totals.json").read_text())
@@ -243,27 +243,24 @@ class TestSamplesAndHome(WindowTest):
     def test_the_menu_has_every_core_feature(self):
         """The owner's condition: every core feature has a page in the window."""
         self.click("Brightpath Agency")
-        keys = [key for key, _label, _step, _terminal in app.PAGES]
+        keys = [key for key, _label, _page_class in app.PAGES]
         for feature_page in ("import", "transactions", "performance", "cash", "attention",
-                             "afford", "what_if", "share", "activity", "settings"):
+                             "afford", "what_if", "share", "activity", "settings", "check_in"):
             self.assertIn(feature_page, keys)
-        for _key, label, _step, _terminal in app.PAGES:
+        for _key, label, _page_class in app.PAGES:
             self.assertEqual(len(buttons(self.root, label)), 1, label)
 
-    def test_pages_not_built_yet_say_so(self):
+    def test_every_page_opens(self):
+        """Every menu item opens its own page for a sample (no "File problem", no error)."""
         self.click("Brightpath Agency")
-        for key, label, step, terminal in app.PAGES:
-            if key in app.BUILT_PAGES:
-                continue
+        for key, label, page_class in app.PAGES:
             with self.subTest(page=key):
                 self.click(label)
                 self.assertEqual(self.app.current_page, key)
-                shown = self.shown()
-                self.assertIn(f"Not built yet in the windowed app (coming in Step {step}).",
-                              shown)
-                self.assertTrue(any(terminal in text for text in shown))
+                self.assertIsInstance(self.app.content.winfo_children()[0], page_class)
                 self.assertEqual(self.app.menu_buttons[key].cget("style"),
                                  "Current.Sidebar.TButton")
+        self.assertEqual(self.errors, [])
         self.click("Home")
         self.assertEqual(self.app.current_page, "home")
 
@@ -1502,6 +1499,60 @@ class TestSettingsPage(WindowTest):
                          "variable rate")
 
 
+class TestCheckInPage(WindowTest):
+    """The Monthly check-in: the routine as a checklist with a button for each step."""
+
+    def test_riverbend(self):
+        self.click("Riverbend Coffee Co.")
+        self.click("Monthly check-in")
+        shown = self.shown()
+        # Done: import (sample data). To do: sort the 6 planted rows, the 5 warnings.
+        self.assertIn("1 of 3 steps done.", shown)
+        for word in ("DONE", "TO DO", "LOOK", "OPTIONAL"):
+            self.assertIn(word, shown)
+        for number, title in enumerate(("Bring in your latest bank transactions",
+                                        "Sort any uncategorized transactions",
+                                        "See how Nov 2026 went", "Compare with your budget",
+                                        "Check how long your cash will last",
+                                        "Deal with what needs your attention",
+                                        "Share a report, if someone needs one"), start=1):
+            self.assertIn(f"{number}. {title}", shown)
+        self.assertIn("6 transactions to sort, so they count in your numbers.", shown)
+
+    def test_each_step_opens_its_page(self):
+        self.click("Riverbend Coffee Co.")
+        for button_text, page in (("Import", "import"), ("Sort", "transactions"),
+                                  ("See the month", "performance"),
+                                  ("See the budget", "performance"),
+                                  ("See the forecast", "cash"), ("See the list", "attention"),
+                                  ("Make a report", "share")):
+            with self.subTest(button=button_text):
+                self.click("Monthly check-in")
+                self.click(button_text)
+                self.assertEqual(self.app.current_page, page)
+
+    def test_up_to_date(self):
+        self.click("Brightpath Agency")
+        folder = self.app.folder
+        data = app.load_business_data(folder)
+        for flag in data["open_flags"]:                  # review the customer concentration
+            risk.review_flag(folder, flag, "reviewed_ok")
+        self.click("Monthly check-in")
+        self.assertIn("You're up to date for this month.", self.shown())
+        self.assertIn("Nothing urgent is open.", self.shown())
+        self.assertIn("Make one when your bank, investors, or advisors need it.", self.shown())
+
+    def test_a_new_business(self):
+        profile.create_business(profile.new_profile("Corner Cafe", "coffee_shop", 0,
+                                                    "2026-12-01"), self.businesses)
+        self.app.open_business(storage.business_folder("corner_cafe", self.businesses))
+        self.click("Monthly check-in")
+        shown = self.shown()
+        self.assertIn("0 of 1 steps done.", shown)
+        self.assertEqual(shown.count("LATER"), 6)
+        self.assertEqual(check_in_page.progress_text([]), "0 of 0 steps done.")
+
+
 def measure_layout(businesses_dir):
     """
     Open the window at its smallest allowed size (invisible: fully transparent),
@@ -1601,6 +1652,10 @@ def measure_layout(businesses_dir):
     for number in range(len(settings_page.TABS)):
         page.notebook.select(number)
         results[f"settings: {settings_page.TABS[number][0]}"] = cut_off()
+    window.show_start()
+    window.open_sample("riverbend_coffee")
+    window.show_page("check_in")
+    results["monthly check-in"] = cut_off()
     root.destroy()
     print(json.dumps(results))
 
@@ -1620,7 +1675,7 @@ class TestLayout(unittest.TestCase):
                 self.fail("The layout check didn't finish within 2 minutes.")
         self.assertEqual(finished.returncode, 0, finished.stderr)
         results = json.loads(finished.stdout.strip().splitlines()[-1])
-        self.assertEqual(len(results), 26)
+        self.assertEqual(len(results), 27)
         for screen, cut in results.items():
             self.assertEqual(cut, [], screen)
 

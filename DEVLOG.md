@@ -1529,3 +1529,45 @@ of Feature 1) in the window, the last core features missing there.
   loan's payments disappear.
 - **The budget editor stays in one place** ("How am I doing?" → Budget vs actual); Settings
   links to it, rather than keeping a second copy.
+
+## 2026-12-04 - Step 20a: The Monthly check-in
+
+**What I asked the coding agent to do:** Start Step 20. The agent split it in two: 20a is the
+Monthly check-in (usability fix #8, the last page); 20b is the launchers and the documents.
+
+**What was built:**
+- `cashpilot/insights.py`: `check_in()` turns the monthly routine into seven steps:
+  - import
+  - sort
+  - see how the month went
+  - compare with the budget
+  - check the cash
+  - deal with what needs attention
+  - share a report if needed
+
+  Each step is marked DONE, TO DO, LOOK, OPTIONAL, or LATER, worked out from the data only.
+- `gui/check_in_page.py` (new): the checklist, with a progress line ("1 of 3 steps done", or
+  "You're up to date for this month") and a button on every step that opens the right page.
+- `app.py`: the check-in page is built, so every page in the window now works. The old "Not
+  built yet" placeholder code was removed, like the leftover code in Step 12.
+- Tests: 7 new check-in logic tests, and 4 new window tests (plus one that clicks every menu
+  item and checks its page opens without an error). 471 tests pass in total.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **None found in this step.** The layout check (now 27 screens) passed the check-in first
+  time, and the test output stayed clean.
+- **Checked against the rest of the app:** Riverbend's check-in shows the 6 planted
+  uncategorized rows and its 5 warnings, led by the same flag that tops "3 things to know".
+
+**Decisions made and why:**
+- **Statuses come from the data, never from which pages were clicked.** "Did you look at the
+  forecast?" can't be known, so steps like that say LOOK (with the answer right there)
+  instead of pretending to tick them off. A step is DONE only when the data shows it: nothing
+  left to sort, nothing urgent open, a report made this month.
+- **Sharing a report is OPTIONAL,** because not every owner reports to someone every month,
+  so it doesn't count against being "up to date".
+- **Sample data is never "out of date",** because it can't be updated.
+- **The placeholder code was removed** now that every page exists, so there's no code that
+  can never run. A new test opens every page instead.

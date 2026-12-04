@@ -21,6 +21,9 @@ This file also builds the windowed app's home screen (Step 14a):
     sentences, each with a page to open next.
   - next_steps(): a short to-do list for the monthly routine (import, sort,
     review, budget, share).
+and the windowed app's Monthly check-in (Step 20a):
+  - check_in(): the routine's seven steps, each marked done, to do, look,
+    optional, or waiting, worked out from the data alone.
 """
 
 from datetime import date, timedelta
@@ -373,3 +376,112 @@ def next_steps(profile, transactions, budget, open_flags, today=None, count=NEXT
         steps.append({"text": "Make a report to share with your bank, investors, or advisors.",
                       "action": "share"})
     return steps[:count]
+
+
+# ---------------------------------------------------------------------------
+# The Monthly check-in (windowed app, Step 20a)
+#
+# The monthly routine (spec section 2.3) as seven steps. Each is
+# {"key", "title", "status", "detail", "action"}, where status is:
+#   done      finished for this month (worked out from the data)
+#   to_do     something to do now
+#   look      nothing to tick off: read the answer (e.g. how the month went)
+#   optional  only if needed (sharing a report)
+#   waiting   needs a complete month of transactions first
+# Statuses come only from the data, never from which pages were opened.
+# ---------------------------------------------------------------------------
+
+CHECK_IN_STATUSES = ["done", "to_do", "look", "optional", "waiting"]
+
+
+def check_in(profile, transactions, types, budget, settings, open_flags, audit_rows, today=None):
+    """The Monthly check-in's steps, in the routine's order (rules above)."""
+    today = today or date.today()
+    steps = []
+
+    def step(key, title, status, detail, action):
+        steps.append({"key": key, "title": title, "status": status, "detail": detail,
+                      "action": action})
+
+    # 1. Import.
+    import_title = "Bring in your latest bank transactions"
+    if not transactions:
+        step("import", import_title, "to_do",
+             "No transactions yet. Download a CSV file from your bank's website.", "import")
+    else:
+        last_date = max(transaction["date"] for transaction in transactions)
+        if profile.get("is_sample"):
+            step("import", import_title, "done",
+                 f"Sample data: it ends on {last_date} and can't be updated.", "import")
+        elif date.fromisoformat(last_date) + timedelta(days=STALE_DATA_DAYS) < today:
+            step("import", import_title, "to_do",
+                 f"Your transactions end on {last_date}. Import your latest bank file.", "import")
+        else:
+            step("import", import_title, "done", f"Your transactions run to {last_date}.",
+                 "import")
+
+    month = statements.latest_complete_month(transactions)
+    if month is None:
+        for key, title, action in (
+                ("sort", "Sort any uncategorized transactions", "transactions"),
+                ("performance", "See how the month went", "performance"),
+                ("budget", "Compare with your budget", "budget"),
+                ("cash", "Check how long your cash will last", "cash"),
+                ("attention", "Deal with what needs your attention", "attention"),
+                ("share", "Share a report, if someone needs one", "share")):
+            step(key, title, "waiting", "After you import at least one complete month.", action)
+        return steps
+
+    cards = {card["key"]: card
+             for card in health_cards(profile, transactions, types, budget, settings, open_flags)}
+
+    # 2. Sort.
+    waiting = len([t for t in transactions if t["category"] == categorizer.UNCATEGORIZED])
+    if waiting:
+        step("sort", "Sort any uncategorized transactions", "to_do",
+             f"{plural(waiting, 'transaction')} to sort, so "
+             f"{'it counts' if waiting == 1 else 'they count'} in your numbers.", "transactions")
+    else:
+        step("sort", "Sort any uncategorized transactions", "done",
+             "Every transaction has a category.", "transactions")
+
+    # 3-5. Read the answers.
+    step("performance", f"See how {month_label(month)} went", "look",
+         cards["profit"]["headline"], "performance")
+    if budget:
+        step("budget", "Compare with your budget", "look", cards["budget"]["headline"], "budget")
+    else:
+        step("budget", "Compare with your budget", "to_do",
+             "No budget yet. CashPilot can suggest one from your recent months.", "budget")
+    step("cash", "Check how long your cash will last", "look", cards["cash"]["headline"],
+         "cash")
+
+    # 6. Attention.
+    urgent = [flag for flag in open_flags if flag["severity"] in (risk.CRITICAL, risk.WARNING)]
+    if urgent:
+        need = "needs" if len(urgent) == 1 else "need"
+        step("attention", "Deal with what needs your attention", "to_do",
+             f"{plural(len(urgent), 'thing')} {need} a look, starting with: "
+             f"{risk.sort_flags(urgent)[0]['title']}.", "attention")
+    else:
+        step("attention", "Deal with what needs your attention", "done",
+             "Nothing urgent is open.", "attention")
+
+    # 7. Share (only if someone needs a report).
+    this_month = today.isoformat()[:7]
+    made = any(row["action"] == "report_generated" and row["timestamp"][:7] == this_month
+               for row in audit_rows)
+    if made:
+        step("share", "Share a report, if someone needs one", "done",
+             "You made a report this month.", "share")
+    else:
+        step("share", "Share a report, if someone needs one", "optional",
+             "Make one when your bank, investors, or advisors need it.", "share")
+    return steps
+
+
+def check_in_progress(steps):
+    """(steps done, steps to tick off): only "done" and "to do" steps count."""
+    done = len([step for step in steps if step["status"] == "done"])
+    to_do = len([step for step in steps if step["status"] == "to_do"])
+    return done, done + to_do

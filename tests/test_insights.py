@@ -331,6 +331,82 @@ class TestNextSteps(unittest.TestCase):
         self.assertTrue(steps[0]["text"].startswith("Import more transactions"))
 
 
+class TestCheckIn(unittest.TestCase):
+    """The Monthly check-in's steps and their statuses (worked out from the data alone)."""
+
+    def steps(self, transactions, budget=None, flags=(), audit=(), today=date(2026, 12, 3),
+              profile=None):
+        return insights.check_in(profile or cafe_profile(5000.0), transactions, TYPES,
+                                 budget or {}, SETTINGS, list(flags), list(audit), today=today)
+
+    def by_key(self, steps):
+        return {step["key"]: step for step in steps}
+
+    def test_the_seven_steps_in_order(self):
+        steps = self.steps(GROWING)
+        self.assertEqual([step["key"] for step in steps],
+                         ["import", "sort", "performance", "budget", "cash", "attention",
+                          "share"])
+        for step in steps:
+            self.assertIn(step["status"], insights.CHECK_IN_STATUSES)
+
+    def test_nothing_imported_yet(self):
+        steps = self.steps([])
+        self.assertEqual([step["status"] for step in steps], ["to_do"] + ["waiting"] * 6)
+        self.assertEqual(steps[1]["detail"], "After you import at least one complete month.")
+        self.assertEqual(insights.check_in_progress(steps), (0, 1))
+
+    def test_a_healthy_month(self):
+        steps = self.by_key(self.steps(GROWING))
+        self.assertEqual((steps["import"]["status"], steps["import"]["detail"]),
+                         ("done", "Your transactions run to 2026-11-30."))
+        self.assertEqual(steps["sort"]["status"], "done")
+        self.assertEqual(steps["performance"]["title"], "See how Nov 2026 went")
+        self.assertEqual((steps["performance"]["status"], steps["performance"]["detail"]),
+                         ("look", "You made $800 in Nov 2026 after costs and loan payments."))
+        self.assertEqual((steps["budget"]["status"], steps["budget"]["action"]),
+                         ("to_do", "budget"))                    # no budget yet
+        self.assertEqual(steps["cash"]["detail"],
+                         "$6,400 in the bank, and more is coming in than going out.")
+        self.assertEqual((steps["attention"]["status"], steps["attention"]["detail"]),
+                         ("done", "Nothing urgent is open."))
+        self.assertEqual(steps["share"]["status"], "optional")
+        # Done: import, sort, attention. To do: the budget.
+        self.assertEqual(insights.check_in_progress(list(steps.values())), (3, 4))
+
+    def test_things_to_do(self):
+        transactions = GROWING + make_transactions([("2026-11-15", -50.0, "Uncategorized")])
+        flags = [flag("an info", risk.INFO, 1), flag("a warning", risk.WARNING, 10)]
+        report = {"timestamp": "2026-12-01 09:00:00", "action": "report_generated",
+                  "details": "Owner report"}
+        steps = self.by_key(self.steps(transactions, {"Card Sales": 1500, "Rent": 300}, flags,
+                                       [report]))
+        self.assertEqual((steps["sort"]["status"], steps["sort"]["detail"]),
+                         ("to_do", "1 transaction to sort, so it counts in your numbers."))
+        self.assertEqual((steps["budget"]["status"], steps["budget"]["detail"]),
+                         ("look", "1 category over budget and revenue below budget in Nov 2026."))
+        self.assertEqual((steps["attention"]["status"], steps["attention"]["detail"]),
+                         ("to_do", "1 thing needs a look, starting with: a warning."))
+        self.assertEqual((steps["share"]["status"], steps["share"]["detail"]),
+                         ("done", "You made a report this month."))
+
+    def test_a_report_from_last_month_doesnt_count(self):
+        report = {"timestamp": "2026-11-28 09:00:00", "action": "report_generated",
+                  "details": "Owner report"}
+        self.assertEqual(self.by_key(self.steps(GROWING, audit=[report]))["share"]["status"],
+                         "optional")
+
+    def test_old_data_and_samples(self):
+        old = self.by_key(self.steps(GROWING, today=date(2027, 1, 15)))["import"]
+        self.assertEqual((old["status"], old["detail"]),
+                         ("to_do", "Your transactions end on 2026-11-30. Import your latest bank "
+                                   "file."))
+        sample = dict(cafe_profile(5000.0), is_sample=True)
+        step = self.by_key(self.steps(GROWING, today=date(2027, 1, 15), profile=sample))["import"]
+        self.assertEqual((step["status"], step["detail"]),
+                         ("done", "Sample data: it ends on 2026-11-30 and can't be updated."))
+
+
 class TestSampleBusinesses(unittest.TestCase):
     """What each sample's dashboard should lead with."""
 
@@ -443,6 +519,19 @@ class TestSampleBusinesses(unittest.TestCase):
         self.assertEqual(steps["riverbend_coffee"], ["transactions", "attention", "share"])
         self.assertEqual(steps["nimbus_labs"], ["attention", "share"])
         self.assertEqual(steps["brightpath_agency"], ["attention", "share"])
+
+    def test_sample_check_ins(self):
+        profile, transactions, types, budget, settings, flags = self.inputs["riverbend_coffee"]
+        steps = {step["key"]: step for step in insights.check_in(
+            profile, transactions, types, budget, settings, flags, [], today=date(2026, 12, 3))}
+        # Riverbend's 6 planted uncategorizable rows, and its 5 warnings (the first one ranked
+        # first in "3 things to know" too).
+        self.assertEqual(steps["sort"]["detail"],
+                         "6 transactions to sort, so they count in your numbers.")
+        self.assertEqual(steps["attention"]["detail"],
+                         "5 things need a look, starting with: Net margin below target in "
+                         "Nov 2026.")
+        self.assertEqual(steps["performance"]["title"], "See how Nov 2026 went")
 
 
 if __name__ == "__main__":

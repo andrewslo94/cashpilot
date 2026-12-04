@@ -9,8 +9,7 @@ This file opens the window and moves between pages:
     owner's questions, and the chosen page on the right
 
 Like main.py, it only shows things. All rules and calculations come from the
-cashpilot/ package. Pages that aren't built in the window yet say so
-clearly and explain where to find that feature in the terminal version.
+cashpilot/ package. Every feature of the terminal version has a page here.
 
 Errors: anything that goes wrong after a click is caught by report_error(),
 which shows a friendly message instead of a crash. Unexpected errors also
@@ -37,6 +36,7 @@ from gui.activity_page import ActivityPage
 from gui.afford_page import AffordPage
 from gui.attention_page import AttentionPage
 from gui.cash_page import CashPage
+from gui.check_in_page import CheckInPage
 from gui.home_page import HomePage
 from gui.import_page import ImportPage
 from gui.performance_page import PerformancePage
@@ -57,29 +57,22 @@ DISCLAIMER = ("CashPilot provides decision support based on your data and stated
               "It is not financial, legal, or tax advice. Consult a qualified professional "
               "before major decisions.")
 
-# The pages in the left-hand menu: (key, menu label, the build step that adds
-# it to the window, where to find it in the terminal version meanwhile).
+# The pages in the left-hand menu, in order: (key, menu label, the page's class).
 PAGES = [
-    ("home", "Home", None, None),
-    ("check_in", "Monthly check-in", 20,
-     "The check-in is new in the windowed app. In the terminal version, the same routine is "
-     "options 2, 3, 6 and 9, in that order."),
-    ("import", "Import a bank file", 15, "option 2 (Import transactions)"),
-    ("transactions", "Transactions", 16, "option 3 (Review uncategorized transactions)"),
-    ("performance", "How am I doing?", 17,
-     "option 4 (Budget & performance), and option 11 then Budget to change the budget"),
-    ("cash", "Will I run out of cash?", 17, "option 5 (Cash forecast & runway)"),
-    ("attention", "What needs my attention?", 18, "option 6 (Risk & controls check)"),
-    ("afford", "Can I afford it?", 19, "option 7 (Decision lab)"),
-    ("what_if", "What if...?", 19, "option 8 (What-if stress test)"),
-    ("share", "Share a report", 18, "option 9 (Generate stakeholder report)"),
-    ("activity", "Activity history", 18, "option 10 (Activity history)"),
-    ("settings", "Settings", 19, "option 11 (Settings)"),
+    ("home", "Home", HomePage),
+    ("check_in", "Monthly check-in", CheckInPage),
+    ("import", "Import a bank file", ImportPage),
+    ("transactions", "Transactions", TransactionsPage),
+    ("performance", "How am I doing?", PerformancePage),
+    ("cash", "Will I run out of cash?", CashPage),
+    ("attention", "What needs my attention?", AttentionPage),
+    ("afford", "Can I afford it?", AffordPage),
+    ("what_if", "What if...?", WhatIfPage),
+    ("share", "Share a report", SharePage),
+    ("activity", "Activity history", ActivityPage),
+    ("settings", "Settings", SettingsPage),
 ]
-BUILT_PAGES = {"home": HomePage, "import": ImportPage, "transactions": TransactionsPage,
-               "performance": PerformancePage, "cash": CashPage, "attention": AttentionPage,
-               "share": SharePage, "activity": ActivityPage, "afford": AffordPage,
-               "what_if": WhatIfPage, "settings": SettingsPage}
+PAGE_CLASSES = {key: page_class for key, _label, page_class in PAGES}
 
 # Buttons on the home screen name what they open: (page, options for the page).
 # The budget lives on the "Budget vs actual" tab of "How am I doing?".
@@ -247,7 +240,7 @@ class CashPilotApp:
                  background=widgets.SIDEBAR, anchor="w", justify="left", wraplength=210).pack(
             fill="x", padx=18, pady=(2, 14))
         self.menu_buttons = {}
-        for key, label, _step, _terminal in PAGES:
+        for key, label, _page_class in PAGES:
             if key == "share":            # a gap before the sharing and housekeeping pages
                 tk.Frame(menu, background=widgets.SIDEBAR, height=14).pack(fill="x")
             button = ttk.Button(menu, text=label, style="Sidebar.TButton",
@@ -285,28 +278,12 @@ class CashPilotApp:
                              else "Sidebar.TButton")
         for child in self.content.winfo_children():
             child.destroy()
-        if key not in BUILT_PAGES:
-            self.show_not_built(key)
-            return
         try:
             data = load_business_data(self.folder)
         except (ProfileError, StorageError) as error:
             self.show_problem(error)
             return
-        BUILT_PAGES[key](self.content, self, data, **options).pack(fill="both", expand=True)
-
-    def show_not_built(self, key):
-        """An honest placeholder for a page that the window doesn't have yet."""
-        _key, label, step, terminal = next(page for page in PAGES if page[0] == key)
-        box = tk.Frame(self.content, background=widgets.BACKGROUND, padx=36, pady=32)
-        box.pack(fill="both", expand=True)
-        widgets.text(box, label, font=widgets.TITLE)
-        widgets.text(box, f"Not built yet in the windowed app (coming in Step {step}).",
-                     font=widgets.BOLD, pady=(12, 6))
-        if terminal.startswith("option"):
-            terminal = (f"You can already do this in the terminal version: in the CashPilot "
-                        f"folder, run python main.py, open this business, and choose {terminal}.")
-        widgets.text(box, terminal)
+        PAGE_CLASSES[key](self.content, self, data, **options).pack(fill="both", expand=True)
 
     def show_problem(self, error):
         """Explain a damaged file instead of showing the page."""

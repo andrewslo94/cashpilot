@@ -612,7 +612,9 @@ Submit as PDF or Word.
   - **Step 18 — "What needs my attention?", "Share a report", "Activity history":** done 2026-12-04. 430 tests pass. Files: `gui/attention_page.py`, `gui/share_page.py`, `gui/activity_page.py` (all new), `app.py`, `tests/test_gui.py`. With this, features 1–5 and 8 and the cross-cutting pieces work in the window; Step 19 adds the Decision lab, What if…? and Settings.
   - Step 19 is split (file limit): **19a** = "Can I afford it?" and the full Decision lab (Feature 6); **19b** = "What if…?" (Feature 7) and Settings (the rest of Feature 1).
   - **Step 19a — "Can I afford it?" (quick check + Advanced Decision lab + saved decisions):** done 2026-12-04. 443 tests pass. Files: `gui/afford_page.py`, `gui/decision_lab.py` (both new), `app.py`, `gui/widgets.py`, `tests/test_gui.py`, plus small fixes to `gui/cash_page.py`, `gui/performance_page.py` (cancel a waiting chart when the page closes) and `gui/transactions_page.py` (a shorter checkbox label), found by stronger checks.
-  - **Step 19b — "What if…?" and Settings:** built 2026-12-04, waiting for my test confirmation. 460 tests pass. Files: `gui/what_if_page.py`, `gui/settings_page.py` (both new), `app.py`, `tests/test_gui.py`. **Feature parity reached:** all 8 core features work in the windowed app; only the Monthly check-in (Step 20) is still "Not built yet".
+  - **Step 19b — "What if…?" and Settings:** done 2026-12-04. 460 tests pass. Files: `gui/what_if_page.py`, `gui/settings_page.py` (both new), `app.py`, `tests/test_gui.py`. **Feature parity reached:** all 8 core features work in the windowed app; only the Monthly check-in (Step 20) is still "Not built yet".
+  - Step 20 is split (file limit): **20a** = the Monthly check-in (logic + page); **20b** = the launchers start the windowed app, README, TESTING.md, the memo's trade-off paragraph, and the new screenshot list.
+  - **Step 20a — Monthly check-in:** built 2026-12-04, waiting for my test confirmation. 471 tests pass. Files: `cashpilot/insights.py`, `tests/test_insights.py`, `gui/check_in_page.py` (new), `app.py`, `tests/test_gui.py`. Every page in the window is now built, so the "Not built yet" placeholder code was removed from `app.py`.
 - **Rubric checklist (§14.6) status:**
   - **Done:** purpose & user shown in the app and README; ≥3 connected actions; uses data; lasting output; ≥2 rules; foreseeable problems handled; tests plus TESTING.md (screenshots still to add); only stdlib + pandas + seaborn; sample data and sample reports included; disclaimer and assumptions shown.
   - **Still open:** the public GitHub repo with the fresh-clone check from GitHub (items 2–4 above), and DEVLOG completeness (item 6 above).
@@ -1043,3 +1045,19 @@ Submit as PDF or Word.
       - **Loans:** each loan (`loan_text`) with Remove (confirmed with `app.ask_choice`, default cancel), and an "Add a loan" form (name, balance, rate, monthly payment, months left, variable rate) checked by `profile.new_loan` and saved by `add_loan` / `remove_loan` (logged).
       - **Budget:** "Edit my budget" opens "How am I doing?" on the Budget tab in the editor.
     - **The layout test** covers 26 screens. It found and fixed: setting names squeezed by the "your own" column (now a small line under each name), and the loan Remove button squeezed by a long description (now packed first).
+43. **Monthly check-in (Step 20a).** This overrides #36's "Not built yet" placeholders, which are gone now that every page is built.
+    - **`insights.check_in(profile, transactions, types, budget, settings, open_flags, audit_rows, today)`** returns 7 steps {key, title, status, detail, action}, in the routine's order. Statuses are in `CHECK_IN_STATUSES` and come from the data only:
+      1. **import:** to_do with no transactions; done for samples ("Sample data: it ends on … and can't be updated."); to_do if the data is more than `STALE_DATA_DAYS` (31) old; otherwise done ("Your transactions run to …").
+      2. **sort:** done with no Uncategorized, else to_do ("N transactions to sort, so they count in your numbers.").
+      3. **performance:** "See how <latest complete month> went", look, with the profit card's headline.
+      4. **budget:** to_do with no budget, else look with the budget card's headline.
+      5. **cash:** look, with the cash card's headline.
+      6. **attention:** to_do with open critical or warning flags ("N things need a look, starting with: <top title>."), else done ("Nothing urgent is open.").
+      7. **share:** done if the audit log has `report_generated` in today's calendar month, else optional.
+      - With no complete month, steps 2–7 are waiting ("After you import at least one complete month.").
+    - **`insights.check_in_progress(steps)`** = (done, done + to_do).
+    - **Page** (`gui/check_in_page.py`):
+      - a progress line: GOOD "You're up to date for this month." when every countable step is done, else INFO "N of M steps done."
+      - one panel per step: a badge (DONE / TO DO / LOOK / OPTIONAL / LATER), "N. title", the detail, and a button to its page (`STEP_BUTTONS`, via `app.go_to`, so "See the budget" opens the Budget tab)
+      - An unreadable activity history just means "made a report" can't be ticked.
+    - **`app.PAGES`** is now (key, menu label, page class), with `PAGE_CLASSES` built from it. `BUILT_PAGES` and `show_not_built` were removed. The test "every page opens" clicks every menu item for a sample and checks its page appears with no error.
