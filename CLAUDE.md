@@ -606,7 +606,8 @@ Submit as PDF or Word.
 - **Windowed app (Steps 14–20), decided 2026-12-03:** after showing the app, my professor said a small coffee shop owner might not get over the learning hurdle of a terminal tool. I chose to build a windowed version with the 8 usability fixes, keep the terminal version as an advanced mode, and finish within one week (by about 2026-12-10). Every core feature must work in the windowed app too (§15.1 #34).
   - **Step 14a — Health cards, next steps, glossary:** done 2026-12-03.
   - **Step 14b — The window: start screen, 3-question setup, home screen, menu:** done 2026-12-03. 352 tests pass. Files: `app.py`, `gui/__init__.py` (a one-line package description), `gui/widgets.py`, `gui/start_page.py`, `gui/home_page.py`, `tests/test_gui.py`. The window class lives in `app.py` to stay within the file limit.
-  - **Step 15 — Import with a file picker and column matching:** built 2026-12-03, waiting for my test confirmation. 371 tests pass. Files: `cashpilot/importer.py`, `tests/test_importer.py`, `gui/import_page.py` (new), `app.py`, `tests/test_gui.py`. README's CSV format section and the terminal's import intro still describe only the exact column names; update them in Step 20.
+  - **Step 15 — Import with a file picker and column matching:** done 2026-12-04. 371 tests pass. Files: `cashpilot/importer.py`, `tests/test_importer.py`, `gui/import_page.py` (new), `app.py`, `tests/test_gui.py`. README's CSV format section and the terminal's import intro still describe only the exact column names; update them in Step 20.
+  - **Step 16 — Transactions page (sort, change any category, rules, "What's this?"):** built 2026-12-04, waiting for my test confirmation. 396 tests pass. Files: `cashpilot/categorizer.py`, `tests/test_categorizer.py`, `gui/transactions_page.py` (new), `app.py`, `tests/test_gui.py`, plus a one-line fix to `templates/general_small_business.json`.
 - **Rubric checklist (§14.6) status:**
   - **Done:** purpose & user shown in the app and README; ≥3 connected actions; uses data; lasting output; ≥2 rules; foreseeable problems handled; tests plus TESTING.md (screenshots still to add); only stdlib + pandas + seaborn; sample data and sample reports included; disclaimer and assumptions shown.
   - **Still open:** the public GitHub repo with the fresh-clone check from GitHub (items 2–4 above), and DEVLOG completeness (item 6 above).
@@ -914,3 +915,29 @@ Submit as PDF or Word.
       3. **Check before saving:** rows read, ready to import, dates, money in and out with cents, categorized vs left to sort, skipped by reason, duplicates, columns not used, and up to 25 skipped rows with their file values. "Import N new transactions" saves; with nothing new it says so and has no button.
       - **After saving:** a short confirmation; "Sort them now" (opens Transactions) if anything is uncategorized, and "Go to Home". The page reloads saved transactions, so importing the same file again finds duplicates.
     - **The layout test** also measures the import steps at the smallest window size.
+38. **Transactions page and changing categories (Step 16).** This overrides the last sentence of #20: the owner *can* now change a category that's already set.
+    - **`categorizer.change_category(folder, keys, category, template)`** changes the saved transactions with those keys to any choosable category, even ones already sorted. Rules never change it back, because they only fill in Uncategorized. It counts only real changes (missing keys and ones already in that category don't count). It logs `category_assigned` as "Changed N transaction(s) to X: <date> <description> (<amount>) from <old>; …" (the first 3, then "and N more"). Uncategorized or an unknown category raises RuleError.
+    - **`categorizer.transaction_key(t)`** = (date, description, amount rounded to cents). This is unique among saved transactions, because the importer skips exact repeats.
+    - **`categorizer.keyword_reach(keyword, chosen, transactions)`** returns {chosen, matched, others (other Uncategorized transactions it would sort), already (other transactions with a category), exact}. It's the same check as the terminal's rule screen, now shared. The terminal keeps its own copy for now.
+    - **`categorizer.TYPE_LABELS`:** plain words for every type, the same as `main.TYPE_LABELS` (tested), plus "uncategorized": "not sorted yet".
+    - **`app.show_page(key, **options)`** passes options to the page (here: a confirmation message, which tab, and the search text).
+    - **Transactions page** (`gui/transactions_page.py`):
+      - a "What's this?" by the title (category, uncategorized, rule)
+      - a green "DONE" line after each change (no pop-up)
+      - "No transactions yet" with an Import button when there's nothing yet
+      - **Tab "To sort (N)":**
+        - groups from `group_uncategorized`, up to 20, biggest first, listed as "KEY (count)"
+        - the chosen group's transactions in a small table, with the amount and dates
+        - a category drop-down showing "Name (type in plain words)", with a "What's this?" for the chosen type (`TYPE_TERMS` maps types to glossary entries)
+        - "Remember this for future imports (save a rule)", on by default, with the keyword prefilled from the group
+        - "Sort N transactions"
+        - If the keyword isn't exact, the owner sees `reach_text` and chooses "Save the rule", "Go on without a rule", or Cancel. A rule = `create_rule` + `assign_group` for the rest of the group, as in the terminal.
+        - With nothing left to sort, it says so and the page opens on the All tab.
+      - **Tab "All transactions (N)":**
+        - a search (description or customer/vendor name) and a category filter; the table is newest first, with a count under it
+        - select one or more rows (Shift, or Command/Ctrl)
+        - "Change selected to:" + "Change category"
+        - optional "Also save a rule for future imports. Keyword:", prefilled from the first selected row's group key, with the same reach check
+        - The search text is kept after a change.
+      - **Layout:** the controls are packed below the tables first, so the tables shrink in a small window. The layout test measures both tabs at 940x600.
+    - **Template fix:** `general_small_business.json`'s description no longer says categories can be renamed or added.

@@ -1,7 +1,7 @@
 {
   "template_id": "general_small_business",
   "name": "General small business",
-  "description": "Fallback for any business that doesn't fit the other templates. Common categories you can rename or add to.",
+  "description": "For any business that doesn't fit the other templates. Common categories that suit most small businesses.",
   "default_targets": {
     "target_gross_margin_pct": 50,
     "target_net_margin_pct": 10

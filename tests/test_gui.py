@@ -23,10 +23,10 @@ from pathlib import Path
 from tkinter import ttk
 
 import app
-from cashpilot import glossary, insights, profile, storage
+from cashpilot import categorizer, glossary, insights, profile, storage
 from cashpilot.profile import ProfileError
 from cashpilot.storage import StorageError
-from gui import home_page, import_page, start_page, widgets
+from gui import home_page, import_page, start_page, transactions_page, widgets
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ANSWER_KEY = json.loads((PROJECT_ROOT / "sample_data" / "expected_totals.json").read_text())
@@ -464,6 +464,194 @@ class TestImportPage(WindowTest):
                 self.assertEqual(len(buttons(self.root, "Choose a CSV file...")), 1)
 
 
+class TestTransactionsPage(WindowTest):
+    """Sort uncategorized transactions and change any category (Riverbend has 6 planted ones)."""
+
+    def setUp(self):
+        super().setUp()
+        self.click("Riverbend Coffee Co.")
+        self.click("Transactions")
+
+    def page(self):
+        return self.app.content.winfo_children()[0]
+
+    def saved(self):
+        return storage.load_transactions(self.app.folder)
+
+    def category_of(self, description):
+        return [t["category"] for t in self.saved() if t["description"] == description]
+
+    def label(self, name):
+        """The drop-down text for a category, e.g. "Rent (operating expense)"."""
+        return next(text for text in self.page().labels if text.startswith(name + " ("))
+
+    def uncategorized_count(self):
+        return len([t for t in self.saved() if t["category"] == categorizer.UNCATEGORIZED])
+
+    def test_the_tabs_and_groups(self):
+        page = self.page()
+        self.assertEqual([page.notebook.tab(i, "text") for i in range(2)],
+                         ["To sort (6)", "All transactions (1,315)"])
+        self.assertEqual(page.group_list.get(0, "end"),
+                         ("MOBILE CHECK DEPOSIT (1)", "CHECK (1)", "AMZN MKTP (3)",
+                          "VENMO PAYMENT (1)"))
+        page.select_group(2)
+        self.assertEqual(page.rule_keyword.get(), "AMZN MKTP")
+        self.assertIn("3 transactions, out $293.50, 2026-09-08 to 2026-11-18", self.shown())
+        self.assertEqual(len(buttons(self.root, "Sort 3 transactions")), 1)
+
+    def test_sort_a_group_and_save_a_rule(self):
+        self.page().select_group(2)
+        self.page().sort_category.set(self.label("Packaging & Disposables"))
+        self.click("Sort 3 transactions")
+        amazon = [t["category"] for t in self.saved() if t["description"].startswith("AMZN")]
+        self.assertEqual(amazon, ["Packaging & Disposables"] * 3)
+        self.assertEqual(categorizer.load_custom_rules(self.app.folder),
+                         [{"keyword": "AMZN MKTP", "category": "Packaging & Disposables"}])
+        self.assertEqual(storage.read_audit_log(self.app.folder)[-1]["action"], "rule_created")
+        shown = self.shown()
+        self.assertIn("DONE", shown)
+        self.assertIn('Sorted 3 transactions into Packaging & Disposables. Rule saved: future '
+                      'transactions with "AMZN MKTP" get this category too.', shown)
+        self.assertEqual(self.page().notebook.tab(0, "text"), "To sort (3)")
+
+    def test_sort_without_a_rule(self):
+        self.page().sort_category.set(self.label("Cash Deposits"))
+        self.page().save_rule.set(False)
+        self.click("Sort 1 transaction")
+        self.assertEqual(self.uncategorized_count(), 5)
+        self.assertEqual(categorizer.load_custom_rules(self.app.folder), [])
+        self.assertIn("Sorted 1 transaction into Cash Deposits. No rule was saved.", self.shown())
+
+    def sort_check_group(self, answer):
+        """
+        Sort the "CHECK 1047" group with the keyword "check", which would also
+        sort "MOBILE CHECK DEPOSIT", so the owner is asked first; `answer` is
+        their choice (None = Cancel).
+        """
+        self.page().select_group([g["key"] for g in self.page().groups].index("CHECK"))
+        self.page().sort_category.set(self.label("Repairs & Maintenance"))
+        self.page().rule_keyword.set("check")
+        self.answer = answer
+        self.click("Sort 1 transaction")
+
+    def test_a_rule_that_reaches_further_is_checked_first(self):
+        self.sort_check_group(None)                          # Cancel: nothing changes
+        self.assertEqual(self.uncategorized_count(), 6)
+        self.sort_check_group("rule")                        # both are sorted, rule saved
+        self.assertEqual(self.uncategorized_count(), 4)
+        self.assertEqual(self.category_of("MOBILE CHECK DEPOSIT"), ["Repairs & Maintenance"])
+        self.assertEqual(categorizer.load_custom_rules(self.app.folder),
+                         [{"keyword": "CHECK", "category": "Repairs & Maintenance"}])
+
+    def test_or_go_on_without_the_rule(self):
+        self.sort_check_group("no_rule")                     # only this group, no rule
+        self.assertEqual(self.uncategorized_count(), 5)
+        self.assertEqual(self.category_of("CHECK 1047"), ["Repairs & Maintenance"])
+        self.assertEqual(self.category_of("MOBILE CHECK DEPOSIT"), [categorizer.UNCATEGORIZED])
+        self.assertEqual(categorizer.load_custom_rules(self.app.folder), [])
+
+    def test_the_reach_message(self):
+        page = self.page()
+        group = page.groups[[g["key"] for g in page.groups].index("CHECK")]
+        reach = categorizer.keyword_reach("CHECK", group["transactions"], self.saved())
+        text = transactions_page.reach_text("CHECK", reach)
+        self.assertTrue(text.startswith('"CHECK" matches the transaction you chose.'))
+        self.assertIn("It would also sort 1 other uncategorized transaction into this "
+                      "category, such as: MOBILE CHECK DEPOSIT", text)
+        self.assertTrue(text.endswith("Save the rule anyway?"))
+
+    def test_problems_are_explained_and_nothing_is_saved(self):
+        self.click("Sort 1 transaction")
+        self.assertEqual(self.errors[-1][0], "Choose a category")
+        self.page().sort_category.set(self.label("Cash Deposits"))
+        self.page().rule_keyword.set("x")
+        self.click("Sort 1 transaction")
+        self.assertEqual(self.errors[-1], ("Please check the keyword",
+                                           "A keyword needs at least 2 characters."))
+        self.assertEqual(self.uncategorized_count(), 6)
+
+    def test_search_filter_and_change_a_sorted_transaction(self):
+        page = self.page()
+        page.notebook.select(1)
+        page.search.set("sysco")
+        sysco = [t for t in self.saved() if "SYSCO" in t["description"].upper()
+                 or "SYSCO" in t["counterparty"].upper()]
+        self.assertEqual(page.showing.cget("text"), f"Showing {len(sysco):,} of 1,315")
+        page.filter_category.set("Coffee Beans")
+        self.assertEqual(page.table.get_children(), ())          # no SYSCO coffee beans yet
+        page.filter_category.set(transactions_page.ALL_CATEGORIES)
+        newest = page.table.get_children()[0]
+        values = page.table.item(newest, "values")
+        self.assertEqual(values[0], max(t["date"] for t in sysco))   # newest first
+        page.table.selection_set(newest)
+        page.suggest_keyword()
+        self.assertEqual(page.change_keyword.get(), categorizer.group_key(values[1]))
+        page.new_category.set(self.label("Coffee Beans"))
+        self.click("Change category")
+        self.assertEqual(self.category_of(values[1]), ["Coffee Beans"])
+        self.assertIn("Changed 1 transaction to Coffee Beans.", self.shown())
+        self.assertEqual(self.page().search.get(), "sysco")          # the search is kept
+        details = storage.read_audit_log(self.app.folder)[-1]["details"]
+        self.assertTrue(details.startswith("Changed 1 transaction(s) to Coffee Beans: "))
+
+    def test_change_with_a_rule_that_sorts_others_too(self):
+        page = self.page()
+        page.notebook.select(1)
+        page.search.set("CHECK 1047")
+        page.table.selection_set(page.table.get_children()[0])
+        page.suggest_keyword()                                    # "CHECK"
+        page.new_category.set(self.label("Repairs & Maintenance"))
+        page.change_rule.set(True)
+        self.answer = "rule"
+        self.click("Change category")
+        self.assertEqual(self.category_of("CHECK 1047"), ["Repairs & Maintenance"])
+        self.assertEqual(self.category_of("MOBILE CHECK DEPOSIT"), ["Repairs & Maintenance"])
+        self.assertIn('Changed 1 transaction to Repairs & Maintenance. Rule saved for "CHECK"; '
+                      'it also sorted 1 uncategorized transaction.', self.shown())
+
+    def test_change_needs_a_selection_and_a_category(self):
+        self.page().notebook.select(1)
+        self.click("Change category")
+        self.assertEqual(self.errors[-1][0], "Select transactions first")
+        page = self.page()
+        page.table.selection_set(page.table.get_children()[0])
+        self.click("Change category")
+        self.assertEqual(self.errors[-1][0], "Choose a category")
+
+    def test_whats_this(self):
+        self.click("What's this?")                     # next to the page title
+        self.assertIn(glossary.explain("rule"), self.infos[-1][1])
+        self.page().sort_category.set(self.label("Packaging & Disposables"))
+        self.page().category_help(self.page().sort_category.get())
+        self.assertIn(glossary.explain("cogs"), self.infos[-1][1])
+
+    def test_nothing_to_sort(self):
+        self.click("Switch business")
+        self.click("Brightpath Agency")
+        self.click("Transactions")
+        self.assertIn("Every transaction has a category. Nothing to sort.", self.shown())
+        self.assertEqual(self.page().notebook.index("current"), 1)   # opens on All transactions
+
+    def test_no_transactions_yet(self):
+        profile.create_business(profile.new_profile("Corner Cafe", "coffee_shop", 0,
+                                                    "2026-12-01"), self.businesses)
+        self.click("Switch business")
+        self.start().saved_list.selection_clear(0, "end")
+        self.start().saved_list.selection_set(
+            list(self.start().saved_list.get(0, "end")).index("Corner Cafe"))
+        self.click("Open")
+        self.click("Transactions")
+        self.assertIn("No transactions yet. Import a bank file first.", self.shown())
+        self.click("Import a bank file", index=-1)          # the button on this page
+        self.assertEqual(self.app.current_page, "import")
+
+    def test_home_leads_here(self):
+        self.click("Home")
+        self.click("Sort them")
+        self.assertEqual(self.app.current_page, "transactions")
+
+
 def measure_layout(businesses_dir):
     """
     Open the window at its smallest allowed size (invisible: fully transparent),
@@ -503,6 +691,13 @@ def measure_layout(businesses_dir):
     page.choose_file()
     page.check_file()
     results["import: columns and summary"] = cut_off()
+    window.ask_choice = lambda heading, message, options: "open"
+    window.show_start()
+    window.open_sample("riverbend_coffee")
+    window.show_page("transactions")
+    results["transactions: to sort"] = cut_off()
+    window.content.winfo_children()[0].notebook.select(1)
+    results["transactions: all"] = cut_off()
     root.destroy()
     print(json.dumps(results))
 
@@ -522,7 +717,7 @@ class TestLayout(unittest.TestCase):
                 self.fail("The layout check didn't finish within 2 minutes.")
         self.assertEqual(finished.returncode, 0, finished.stderr)
         results = json.loads(finished.stdout.strip().splitlines()[-1])
-        self.assertEqual(len(results), 6)
+        self.assertEqual(len(results), 8)
         for screen, cut in results.items():
             self.assertEqual(cut, [], screen)
 

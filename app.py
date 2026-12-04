@@ -35,6 +35,7 @@ from gui import widgets
 from gui.home_page import HomePage
 from gui.import_page import ImportPage
 from gui.start_page import StartPage
+from gui.transactions_page import TransactionsPage
 
 WINDOW_TITLE = "CashPilot"
 ERROR_LOG_NAME = "error_log.txt"
@@ -63,7 +64,7 @@ PAGES = [
     ("activity", "Activity history", 18, "option 10 (Activity history)"),
     ("settings", "Settings", 19, "option 11 (Settings)"),
 ]
-BUILT_PAGES = {"home": HomePage, "import": ImportPage}
+BUILT_PAGES = {"home": HomePage, "import": ImportPage, "transactions": TransactionsPage}
 
 # Buttons on the home screen name what they open; "budget" lives on "How am I doing?".
 ACTION_PAGES = {"budget": "performance"}
@@ -242,8 +243,11 @@ class CashPilotApp:
         """Open the page a home-screen button points to."""
         self.show_page(ACTION_PAGES.get(action, action))
 
-    def show_page(self, key):
-        """Show one page of the open business on the right of the menu."""
+    def show_page(self, key, **options):
+        """
+        Show one page of the open business on the right of the menu. Any
+        `options` go to the page, e.g. a message to show after a change.
+        """
         self.current_page = key
         for page_key, button in self.menu_buttons.items():
             button.configure(style="Current.Sidebar.TButton" if page_key == key
@@ -258,7 +262,7 @@ class CashPilotApp:
         except (ProfileError, StorageError) as error:
             self.show_problem(error)
             return
-        BUILT_PAGES[key](self.content, self, data).pack(fill="both", expand=True)
+        BUILT_PAGES[key](self.content, self, data, **options).pack(fill="both", expand=True)
 
     def show_not_built(self, key):
         """An honest placeholder for a page that the window doesn't have yet."""

@@ -16,10 +16,11 @@ How rules work (CLAUDE.md section 15.1, item 10):
     can review it.
 
 Rules only fill in transactions that are still Uncategorized. A category
-that is already set, by a rule or by the owner, is never overwritten.
+that is already set, by a rule or by the owner, is never overwritten. The
+owner can change any transaction's category themselves (change_category).
 
 The functions that change saved data (apply_rules_to_saved, create_rule,
-assign_group) record what they did in the audit log.
+assign_group, change_category) record what they did in the audit log.
 """
 
 import re
@@ -37,6 +38,24 @@ CATEGORY_TYPES = [
 
 # The category for transactions no rule matches. Every template has it.
 UNCATEGORIZED = "Uncategorized"
+
+# Each type in plain words, shown next to category names when the owner picks
+# one. The same wording as main.TYPE_LABELS (a test checks they match).
+TYPE_LABELS = {
+    "revenue": "sales income",
+    "cogs": "cost of goods sold",
+    "operating_expense": "operating expense",
+    "payroll": "payroll",
+    "tax": "tax",
+    "debt_service": "loan payment",
+    "capital_expenditure": "equipment or other big purchase",
+    "owner_draw": "money the owner takes out",
+    "financing": "investment or loan money received",
+    "transfer": "move between your own accounts",
+    "uncategorized": "not sorted yet",
+}
+
+CHANGES_LISTED = 3           # changed transactions described one by one in the audit log
 
 GROUP_KEY_WORDS = 3          # similar descriptions are grouped by up to 3 first words
 MIN_KEYWORD_LENGTH = 2
@@ -78,6 +97,40 @@ def find_category(description, rules):
 def matching_transactions(keyword, transactions):
     """Return the transactions whose description this keyword matches."""
     return [t for t in transactions if keyword_matches(keyword, t["description"])]
+
+
+def transaction_key(transaction):
+    """
+    What identifies one saved transaction: its date, description, and amount.
+    The importer never saves two with the same key (it skips exact repeats).
+    """
+    return (transaction["date"], transaction["description"], round(transaction["amount"], 2))
+
+
+def keyword_reach(keyword, chosen, transactions):
+    """
+    What a new rule's keyword would match, so the owner can see it before
+    saving: `chosen` are the transactions the owner is sorting now, and
+    `transactions` are all the saved ones. Returns a dictionary with:
+      chosen (how many were chosen), matched (how many of those it matches),
+      others (other Uncategorized transactions it would sort too),
+      already (how many other transactions it matches that already have a
+      category; they keep it, but future imports would follow the rule), and
+      exact (True if it matches all the chosen ones and nothing else).
+    """
+    chosen_keys = {transaction_key(t) for t in chosen}
+    matched = 0
+    others = []
+    already = 0
+    for transaction in matching_transactions(keyword, transactions):
+        if transaction_key(transaction) in chosen_keys:
+            matched += 1
+        elif transaction["category"] == UNCATEGORIZED:
+            others.append(transaction)
+        else:
+            already += 1
+    return {"chosen": len(chosen), "matched": matched, "others": others, "already": already,
+            "exact": matched == len(chosen) and not others and not already}
 
 
 # ---------------------------------------------------------------------------
@@ -296,3 +349,45 @@ def create_rule(folder, keyword, category, template):
     details += f"; categorized {count:,} saved transaction(s)"
     storage.append_audit(folder, "rule_created", details)
     return count
+
+
+# ---------------------------------------------------------------------------
+# Changing a category the owner chose (any transaction, even one already sorted)
+# ---------------------------------------------------------------------------
+
+def describe_change(transaction, old_category):
+    """
+    One changed transaction for the audit log, e.g.
+    "2026-11-03 SYSCO FOOD SERVICES (-$412.18) from Ingredients & Supplies".
+    """
+    amount = transaction["amount"]
+    sign = "-" if amount < 0 else ""
+    return (f"{transaction['date']} {transaction['description']} "
+            f"({sign}${abs(amount):,.2f}) from {old_category}")
+
+
+def change_category(folder, keys, category, template):
+    """
+    Give the saved transactions with these keys (see transaction_key) a new
+    category, even if they already have one. Rules never change it back,
+    because rules only fill in Uncategorized transactions.
+    Records it in the audit log and returns how many changed (transactions
+    already in that category, or not found, aren't counted).
+    Raises RuleError if the category can't be chosen.
+    """
+    check_category(category, template)
+    wanted = set(keys)
+    transactions = storage.load_transactions(folder)
+    changed = []
+    for transaction in transactions:
+        if transaction_key(transaction) in wanted and transaction["category"] != category:
+            changed.append(describe_change(transaction, transaction["category"]))
+            transaction["category"] = category
+    if changed:
+        storage.save_transactions(folder, transactions)
+        details = f"Changed {len(changed):,} transaction(s) to {category}: "
+        details += "; ".join(changed[:CHANGES_LISTED])
+        if len(changed) > CHANGES_LISTED:
+            details += f"; and {len(changed) - CHANGES_LISTED:,} more"
+        storage.append_audit(folder, "category_assigned", details)
+    return len(changed)

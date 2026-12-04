@@ -1284,3 +1284,57 @@ exports work.
 - **Not handled yet:** bank files with extra lines above the column names, or with no column
   names at all. The owner would need to delete those lines first. This goes in the README's
   limitations (Step 20).
+
+## 2026-12-04 - Step 16: The Transactions page (sort, change any category, rules)
+
+**What I asked the coding agent to do:** Build the windowed Transactions page, including
+usability fix #6 (change any category with a click) and the "What's this?" help. I also
+asked it to fix the general template's description however it thought best.
+
+**What was built:**
+- `cashpilot/categorizer.py`:
+  - `change_category` changes any transaction's category, even one that's already sorted, and
+    records the old and new category in the activity history. Before this, a wrong category
+    couldn't be fixed.
+  - `keyword_reach` checks what a new rule would match. This used to live only in the
+    terminal screens; now both versions can use it.
+  - `TYPE_LABELS` gives plain words for each category type.
+- `gui/transactions_page.py` (new), with two tabs:
+  - **To sort:** the uncategorized transactions grouped by similar description. Pick a group,
+    choose a category (each one shows its type in plain words, with a "What's this?"), and
+    save a rule so future imports sort them automatically. If the rule would also catch
+    other transactions, or miss some of this group, I see exactly what it would do and choose
+    before anything is saved.
+  - **All transactions:** search and filter every transaction, select one or more, and change
+    their category, optionally saving a rule for future imports.
+  - Each change shows a short "DONE" line instead of a pop-up to close.
+- `app.py`: pages can be reopened with a message, so the confirmation shows on the rebuilt
+  page.
+- `templates/general_small_business.json`: the description no longer says categories can be
+  renamed or added, because CashPilot can't do that.
+- Tests: 11 new categorizer tests and 14 new window tests. 396 tests pass in total.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **The layout test caught another real problem.** At the smallest window size, the "Change
+  category" button and the "Showing N of M" count were cut off. The controls are now narrower,
+  and the count moved under the table.
+- **A test that was wrong, not the code.** One test tried three answers in a row on the same
+  group, but the second answer had already sorted it. The agent split it into separate tests.
+- **A test that couldn't fail.** One new test compared the saved data with itself. The agent
+  noticed and replaced it with a real check that nothing changed and nothing was logged.
+
+**Decisions made and why:**
+- **Changing a category is safe from the rules.** Rules only fill in Uncategorized
+  transactions, so a category the owner chose is never changed back automatically.
+- **A transaction is identified by its date, description, and amount.** The importer never
+  saves two identical ones, so this always points to exactly one transaction, with no new ID
+  column needed.
+- **A rule is checked before it's saved.** A short keyword like "CHECK" can catch more than
+  intended ("MOBILE CHECK DEPOSIT"), so the owner sees what it would do and chooses: save it,
+  go on without it, or cancel.
+- **Confirmations, not pop-ups.** Each change shows one line at the top of the page instead of
+  a box to close (Brain Fry: fewer interruptions).
+- **"Uncategorized" can't be chosen as a category.** The rules would sort the transaction
+  again the next time the business is opened, which would be confusing.

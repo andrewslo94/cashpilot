@@ -296,5 +296,110 @@ class TestAssignGroup(SavedBusinessTestCase):
             cat.assign_group(self.folder, "CHECK", cat.UNCATEGORIZED, self.template)
 
 
+
+class TestTypeLabels(unittest.TestCase):
+
+    def test_every_type_has_plain_words(self):
+        self.assertEqual(set(cat.TYPE_LABELS), set(cat.CATEGORY_TYPES))
+
+    def test_same_words_as_the_terminal_version(self):
+        import main            # the terminal version keeps its own copy for its menus
+        for type_name, words in main.TYPE_LABELS.items():
+            self.assertEqual(cat.TYPE_LABELS[type_name], words)
+
+
+class TestKeywordReach(unittest.TestCase):
+    """What a new rule would match, before it's saved."""
+
+    def setUp(self):
+        self.amazon = [transaction("AMZN MKTP US*111", date="2026-11-01"),
+                       transaction("AMZN MKTP US*222", date="2026-11-02")]
+        self.others = [transaction("AMZN WEB SERVICES", date="2026-11-03"),
+                       transaction("AMZN PRIME", category="Software & Subscriptions",
+                                   date="2026-11-04"),
+                       transaction("SYSCO", category="Ingredients & Supplies")]
+        self.everything = self.amazon + self.others
+
+    def test_a_keyword_that_fits_exactly(self):
+        reach = cat.keyword_reach("AMZN MKTP", self.amazon, self.everything)
+        self.assertEqual(reach, {"chosen": 2, "matched": 2, "others": [], "already": 0,
+                                 "exact": True})
+
+    def test_a_keyword_that_reaches_further(self):
+        reach = cat.keyword_reach("amzn", self.amazon, self.everything)
+        self.assertEqual((reach["matched"], reach["already"], reach["exact"]), (2, 1, False))
+        self.assertEqual([t["description"] for t in reach["others"]], ["AMZN WEB SERVICES"])
+
+    def test_a_keyword_that_misses_some(self):
+        reach = cat.keyword_reach("AMZN MKTP US*111", self.amazon, self.everything)
+        self.assertEqual((reach["matched"], reach["others"], reach["exact"]), (1, [], False))
+
+    def test_transaction_key(self):
+        self.assertEqual(cat.transaction_key(transaction("RENT", amount=-1500.004)),
+                         ("2026-11-02", "RENT", -1500.0))
+
+
+class TestChangeCategory(SavedBusinessTestCase):
+    """The owner changes the category of any transaction, even one already sorted."""
+
+    def setUp(self):
+        super().setUp()
+        cat.apply_rules_to_saved(self.folder, self.template)   # leaves the 6 planted rows
+        self.sysco = [t for t in self.saved() if t["description"].startswith("SYSCO")]
+
+    def test_change_one_sorted_transaction(self):
+        first = self.sysco[0]
+        self.assertEqual(first["category"], "Ingredients & Supplies")
+        count = cat.change_category(self.folder, [cat.transaction_key(first)], "Coffee Beans",
+                                    self.template)
+        self.assertEqual(count, 1)
+        changed = [t for t in self.saved() if cat.transaction_key(t) == cat.transaction_key(first)]
+        self.assertEqual(changed[0]["category"], "Coffee Beans")
+        others = [t["category"] for t in self.saved() if t["description"].startswith("SYSCO")]
+        self.assertEqual(others.count("Coffee Beans"), 1)          # only the one chosen
+        last = storage.read_audit_log(self.folder)[-1]
+        self.assertEqual(last["action"], "category_assigned")
+        sign = "-" if first["amount"] < 0 else ""
+        self.assertEqual(last["details"],
+                         f"Changed 1 transaction(s) to Coffee Beans: {first['date']} "
+                         f"{first['description']} ({sign}${abs(first['amount']):,.2f}) from "
+                         "Ingredients & Supplies")
+
+    def test_rules_never_change_it_back(self):
+        key = cat.transaction_key(self.sysco[0])
+        cat.change_category(self.folder, [key], "Coffee Beans", self.template)
+        cat.apply_rules_to_saved(self.folder, self.template)
+        self.assertEqual([t["category"] for t in self.saved() if cat.transaction_key(t) == key],
+                         ["Coffee Beans"])
+
+    def test_many_at_once_and_unchanged_ones_not_counted(self):
+        keys = [cat.transaction_key(t) for t in self.sysco[:5]]
+        self.assertEqual(cat.change_category(self.folder, keys, "Coffee Beans", self.template), 5)
+        details = storage.read_audit_log(self.folder)[-1]["details"]
+        self.assertTrue(details.startswith("Changed 5 transaction(s) to Coffee Beans: "))
+        self.assertTrue(details.endswith("; and 2 more"))
+        # Again: they're already Coffee Beans, so nothing changes and nothing is logged.
+        entries = len(storage.read_audit_log(self.folder))
+        self.assertEqual(cat.change_category(self.folder, keys, "Coffee Beans", self.template), 0)
+        self.assertEqual(len(storage.read_audit_log(self.folder)), entries)
+
+    def test_an_uncategorized_transaction_and_a_missing_key(self):
+        check = next(t for t in self.saved() if t["description"] == "CHECK 1047")
+        keys = [cat.transaction_key(check), ("2026-01-01", "NOT SAVED", -1.0)]
+        self.assertEqual(cat.change_category(self.folder, keys, "Repairs & Maintenance",
+                                             self.template), 1)
+        self.assertEqual(len(uncategorized(self.saved())), 5)
+
+    def test_categories_that_cant_be_chosen(self):
+        key = cat.transaction_key(self.sysco[0])
+        entries = len(storage.read_audit_log(self.folder))
+        for category in (cat.UNCATEGORIZED, "Spaceship Fuel"):
+            with self.subTest(category=category):
+                with self.assertRaises(cat.RuleError):
+                    cat.change_category(self.folder, [key], category, self.template)
+        still = [t["category"] for t in self.saved() if cat.transaction_key(t) == key]
+        self.assertEqual(still, ["Ingredients & Supplies"])            # nothing changed
+        self.assertEqual(len(storage.read_audit_log(self.folder)), entries)
+
 if __name__ == "__main__":
     unittest.main()
