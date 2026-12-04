@@ -21,13 +21,15 @@ import unittest
 from datetime import date
 from pathlib import Path
 from tkinter import ttk
+from unittest import mock
 
 import app
-from cashpilot import categorizer, forecast, glossary, insights, profile, statements, storage
+from cashpilot import (categorizer, forecast, glossary, insights, profile, risk, statements,
+                       storage)
 from cashpilot.profile import ProfileError
 from cashpilot.storage import StorageError
-from gui import (cash_page, home_page, import_page, performance_page, start_page,
-                 transactions_page, widgets)
+from gui import (activity_page, attention_page, cash_page, home_page, import_page,
+                 performance_page, share_page, start_page, transactions_page, widgets)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ANSWER_KEY = json.loads((PROJECT_ROOT / "sample_data" / "expected_totals.json").read_text())
@@ -884,6 +886,193 @@ class TestCashPage(WindowTest):
         self.assertEqual(cash_page.runway_text({"runway_months": 9.0}, settings), "9.0 months")
 
 
+class TestAttentionPage(WindowTest):
+    """What needs my attention? Riverbend's planted issues, and the owner's reviews."""
+
+    def setUp(self):
+        super().setUp()
+        self.click("Riverbend Coffee Co.")
+        self.click("What needs my attention?")
+
+    def page(self):
+        return self.app.content.winfo_children()[0]
+
+    def flags(self):
+        return app.load_business_data(self.app.folder)["open_flags"]
+
+    def test_every_open_flag_most_serious_first(self):
+        shown = self.shown()
+        self.assertIn("Open flags: 5 warnings, 1 info.", shown)
+        titles = [flag["title"] for flag in self.flags()]
+        self.assertEqual(len(titles), 6)
+        positions = [shown.index(title) for title in titles]
+        self.assertEqual(positions, sorted(positions))          # in the same order
+        self.assertEqual(len(buttons(self.root, "Open")), 6)
+
+    def test_open_a_flag(self):
+        first = self.flags()[0]
+        self.click("Open")
+        shown = self.shown()
+        for text in ("What was found", first["found"], "Why it matters", first["why"],
+                     "What to consider", first["safeguard"], "Your review"):
+            self.assertIn(text, shown)
+        self.assertEqual(len(buttons(self.root, "Close")), 1)
+        self.click("Close")
+        self.assertNotIn(first["found"], self.shown())
+
+    def test_reviewed_ok_hides_it_and_keeps_the_note(self):
+        first = self.flags()[0]
+        self.click("Open")
+        self.page().notes[first["id"]].set("Checked with the supplier")
+        self.click("Reviewed - OK (hide it)")
+        shown = self.shown()
+        self.assertIn(f'Saved: Reviewed - OK for "{first["title"]}".', shown)
+        self.assertIn("Open flags: 4 warnings, 1 info. 1 reviewed flag is hidden; a reviewed "
+                      "flag comes back if its numbers change.", shown)
+        self.assertNotIn(first["id"], [flag["id"] for flag in self.flags()])
+        log = storage.read_audit_log(self.app.folder)[-1]
+        self.assertEqual(log["action"], "flag_reviewed")
+        self.assertIn("Note: Checked with the supplier", log["details"])
+
+    def test_needs_action_keeps_it(self):
+        first = self.flags()[0]
+        self.click("Open")
+        self.click("Needs action (keep it on the list)")
+        self.assertIn(first["title"] + "  (Needs action)", self.shown())
+        self.click("Open")
+        today = date.today().isoformat()
+        self.assertIn(f'You marked this "Needs action" on {today}.', self.shown())
+
+    def test_dismiss_and_a_note_too_long(self):
+        first = self.flags()[0]
+        self.click("Open")
+        self.page().notes[first["id"]].set("x" * 201)
+        self.click("Dismiss (hide it)")
+        self.assertEqual(self.errors[-1][0], "Please shorten the note")
+        self.assertEqual(len(self.flags()), 6)                   # nothing was saved
+        self.page().notes[first["id"]].set("")
+        self.click("Dismiss (hide it)")
+        self.assertEqual(len(self.flags()), 5)
+
+    def test_checks_that_couldnt_run(self):
+        self.click("Switch business")
+        self.click("Nimbus Labs")
+        self.click("What needs my attention?")
+        shown = self.shown()
+        self.assertIn("Couldn't check", shown)
+        self.assertIn("- Customer concentration: needs customer names (the counterparty column) "
+                      "on revenue.", shown)
+
+    def test_no_complete_month_yet(self):
+        profile.create_business(profile.new_profile("Corner Cafe", "coffee_shop", 0,
+                                                    "2026-12-01"), self.businesses)
+        self.app.open_business(storage.business_folder("corner_cafe", self.businesses))
+        self.click("What needs my attention?")
+        self.assertIn(risk.NEED_DATA_NOTE, self.shown())
+
+    def test_home_leads_here(self):
+        self.click("Home")
+        self.click("See the list")
+        self.assertEqual(self.app.current_page, "attention")
+
+
+class TestSharePage(WindowTest):
+    """Make the stakeholder reports and open them in the browser."""
+
+    def setUp(self):
+        super().setUp()
+        self.opened = []
+        self.app.open_in_browser = self.opened.append
+        self.click("Nimbus Labs")
+        self.click("Share a report")
+
+    def reports_folder(self):
+        return self.app.folder / storage.REPORTS_FOLDER
+
+    def test_names_match_the_reports(self):
+        from cashpilot import reports        # imported here: the chart libraries load slowly
+        self.assertEqual(share_page.AUDIENCES, reports.AUDIENCES)
+
+    def test_make_all_three_and_open_one(self):
+        self.click("Make all three")
+        today = date.today().isoformat()
+        names = sorted(path.name for path in self.reports_folder().glob("*.html"))
+        self.assertEqual(names, [f"{today}_investor.html", f"{today}_lender.html",
+                                 f"{today}_owner.html"])
+        self.assertIn("Saved the owner report, lender report, investor / board report.",
+                      self.shown())
+        actions = [row["action"] for row in storage.read_audit_log(self.app.folder)]
+        self.assertEqual(actions.count("report_generated"), 3)
+        self.click("Open")                               # the first new report: the owner's
+        self.assertEqual(self.opened, [self.reports_folder() / f"{today}_owner.html"])
+        self.assertIn("SIMULATED SAMPLE DATA", self.opened[0].read_text(encoding="utf-8"))
+
+    def test_reports_already_made_are_listed(self):
+        self.click("Make this report", index=1)          # the lender report
+        self.click("Share a report")                     # open the page again
+        today = date.today().isoformat()
+        self.assertIn(f"Lender report, {today}", self.shown())
+        self.click("Open")
+        self.assertEqual(self.opened, [self.reports_folder() / f"{today}_lender.html"])
+
+    def test_a_report_that_cant_be_made(self):
+        from cashpilot import reports
+        with mock.patch.object(reports, "generate_report",
+                               side_effect=reports.ReportError("Not enough data.")):
+            self.click("Make this report")
+        self.assertEqual(self.errors[-1], ("That report couldn't be made", "Not enough data."))
+
+    def test_no_complete_month_yet(self):
+        profile.create_business(profile.new_profile("Corner Cafe", "coffee_shop", 0,
+                                                    "2026-12-01"), self.businesses)
+        self.app.open_business(storage.business_folder("corner_cafe", self.businesses))
+        self.click("Share a report")
+        self.assertIn("A report needs at least one complete month of transactions.",
+                      self.shown())
+        self.assertEqual(buttons(self.root, "Make this report"), [])
+
+
+class TestActivityPage(WindowTest):
+    """Activity history: newest first, with a filter."""
+
+    def setUp(self):
+        super().setUp()
+        self.click("Brightpath Agency")
+
+    def test_names_match_the_terminal_version(self):
+        import main
+        self.assertEqual(activity_page.ACTION_LABELS, main.ACTION_LABELS)
+
+    def test_newest_first_and_the_filter(self):
+        folder = self.app.folder
+        storage.append_audit(folder, "budget_saved", "Budget edited: Rent")
+        storage.append_audit(folder, "settings_changed", "Cushion: 2 -> 3 months")
+        self.click("Activity history")
+        shown = self.shown()
+        self.assertIn("3 entries", shown)
+        positions = [shown.index(text) for text in ("Cushion: 2 -> 3 months",
+                                                    "Budget edited: Rent")]
+        self.assertEqual(positions, sorted(positions))           # newest first
+        page = self.app.content.winfo_children()[0]
+        page.kind.set("Budget saved")
+        shown = self.shown()
+        self.assertIn("1 entry", shown)
+        self.assertNotIn("Cushion: 2 -> 3 months", shown)
+
+    def test_older_entries_on_request(self):
+        for number in range(45):
+            storage.append_audit(self.app.folder, "import", f"Import number {number}")
+        self.click("Activity history")
+        self.assertNotIn("Import number 0", self.shown())        # the oldest one is hidden
+        self.click("Show 6 older entries")
+        self.assertIn("Import number 0", self.shown())
+
+    def test_nothing_yet(self):
+        (self.app.folder / storage.AUDIT_LOG_FILE).unlink()
+        self.click("Activity history")
+        self.assertIn("No activity recorded yet.", self.shown())
+
+
 def measure_layout(businesses_dir):
     """
     Open the window at its smallest allowed size (invisible: fully transparent),
@@ -943,6 +1132,17 @@ def measure_layout(businesses_dir):
         window.show_page("cash")
         window.content.winfo_children()[0].toggle_months()
         results[f"cash: {slug}"] = cut_off()
+    window.open_in_browser = lambda path: None
+    window.show_page("attention")
+    open_buttons = [item for item in all_widgets(window.content)
+                    if isinstance(item, ttk.Button) and item.cget("text") == "Open"]
+    open_buttons[0].invoke()
+    results["attention: a flag open"] = cut_off()
+    window.show_page("share")
+    window.content.winfo_children()[0].make(["owner"])
+    results["share: after making a report"] = cut_off()
+    window.show_page("activity")
+    results["activity history"] = cut_off()
     root.destroy()
     print(json.dumps(results))
 
@@ -962,7 +1162,7 @@ class TestLayout(unittest.TestCase):
                 self.fail("The layout check didn't finish within 2 minutes.")
         self.assertEqual(finished.returncode, 0, finished.stderr)
         results = json.loads(finished.stdout.strip().splitlines()[-1])
-        self.assertEqual(len(results), 15)
+        self.assertEqual(len(results), 18)
         for screen, cut in results.items():
             self.assertEqual(cut, [], screen)
 

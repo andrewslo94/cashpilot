@@ -608,7 +608,8 @@ Submit as PDF or Word.
   - **Step 14b — The window: start screen, 3-question setup, home screen, menu:** done 2026-12-03. 352 tests pass. Files: `app.py`, `gui/__init__.py` (a one-line package description), `gui/widgets.py`, `gui/start_page.py`, `gui/home_page.py`, `tests/test_gui.py`. The window class lives in `app.py` to stay within the file limit.
   - **Step 15 — Import with a file picker and column matching:** done 2026-12-04. 371 tests pass. Files: `cashpilot/importer.py`, `tests/test_importer.py`, `gui/import_page.py` (new), `app.py`, `tests/test_gui.py`. README's CSV format section and the terminal's import intro still describe only the exact column names; update them in Step 20.
   - **Step 16 — Transactions page (sort, change any category, rules, "What's this?"):** done 2026-12-04. 396 tests pass. Files: `cashpilot/categorizer.py`, `tests/test_categorizer.py`, `gui/transactions_page.py` (new), `app.py`, `tests/test_gui.py`, plus a one-line fix to `templates/general_small_business.json`.
-  - **Step 17 — "How am I doing?" and "Will I run out of cash?":** built 2026-12-04, waiting for my test confirmation. 413 tests pass. Files: `gui/performance_page.py` (new), `gui/cash_page.py` (new), `gui/widgets.py`, `app.py`, `tests/test_gui.py`.
+  - **Step 17 — "How am I doing?" and "Will I run out of cash?":** done 2026-12-04. 413 tests pass. Files: `gui/performance_page.py` (new), `gui/cash_page.py` (new), `gui/widgets.py`, `app.py`, `tests/test_gui.py`.
+  - **Step 18 — "What needs my attention?", "Share a report", "Activity history":** built 2026-12-04, waiting for my test confirmation. 430 tests pass. Files: `gui/attention_page.py`, `gui/share_page.py`, `gui/activity_page.py` (all new), `app.py`, `tests/test_gui.py`. With this, features 1–5 and 8 and the cross-cutting pieces work in the window; Step 19 adds the Decision lab, What if…? and Settings.
 - **Rubric checklist (§14.6) status:**
   - **Done:** purpose & user shown in the app and README; ≥3 connected actions; uses data; lasting output; ≥2 rules; foreseeable problems handled; tests plus TESTING.md (screenshots still to add); only stdlib + pandas + seaborn; sample data and sample reports included; disclaimer and assumptions shown.
   - **Still open:** the public GitHub repo with the fresh-clone check from GitHub (items 2–4 above), and DEVLOG completeness (item 6 above).
@@ -970,3 +971,25 @@ Submit as PDF or Word.
       - "Show / Hide month by month": cash in, cash out, net, cash at month end, and "below cushion" / "below $0"
       - With no complete month, it says a forecast needs one and offers Import.
     - **The layout test** now covers 15 screens (every tab, the budget editor, both cash pages with the table open). It also checks charts, not just text.
+40. **Attention, Share, and Activity pages (Step 18):**
+    - **"What needs my attention?"** (`gui/attention_page.py`):
+      - It says what was checked (the latest complete month, the lookback period, the forecast).
+      - A summary line `summary_line`: "Open flags: …" with the most serious level (or GOOD "No open flags…"), plus how many reviewed flags are hidden.
+      - Then one panel per open flag, in `run_checks` order: badge, title (+ "(Needs action)"), area, and "Open"/"Close".
+      - Open shows what was found, why it matters, and what to consider; the earlier review ("You marked this "…" on <date>. Your note: …"); an optional note (≤ 200 characters, else "Please shorten the note"); and three buttons: Reviewed - OK (hide it), Needs action (keep it on the list), Dismiss (hide it).
+      - Saving uses `risk.review_flag` (logged as `flag_reviewed`), then the page shows "Saved: <label> for "<title>"."
+      - Last, a "Couldn't check" panel lists `check["unavailable"]`. With no complete month, it shows `risk.NEED_DATA_NOTE` and offers Import.
+    - **"Share a report"** (`gui/share_page.py`):
+      - Owner, Lender, and Investor / board panels: who each is for, what's inside, and "Make this report"; plus "Make all three".
+      - `cashpilot.reports` is imported only when making a report. `share_page.AUDIENCES` copies `reports.AUDIENCES` (tested).
+      - After making: a GOOD "Saved the …" line, with an Open button and the path for each report.
+      - "Reports you've made" lists saved `.html` files, newest first (up to 12), labeled "Owner report, 2026-12-04" with Open buttons.
+      - `app.open_in_browser(path)` = `webbrowser.open(path.as_uri())`; tests replace it.
+      - A `ReportError` shows "That report couldn't be made". With no complete month, the page says reports need one, and there are no make buttons.
+    - **"Activity history"** (`gui/activity_page.py`):
+      - the audit log, newest first
+      - a "Show:" drop-down with "All activity" plus each kind present
+      - the count, then each entry's "YYYY-MM-DD HH:MM  <label>" and details
+      - the first 40, then "Show N older entries"
+      - `activity_page.ACTION_LABELS` copies `main.ACTION_LABELS` (tested). A read problem shows a WARNING line; an empty log says "No activity recorded yet."
+    - **The layout test** covers 18 screens (adding: a flag opened, the Share page after making a report, and the activity history).

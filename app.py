@@ -20,6 +20,7 @@ save their technical details to businesses/error_log.txt.
 import sys
 import tkinter as tk
 import traceback
+import webbrowser
 from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -32,10 +33,13 @@ from cashpilot.profile import ProfileError
 from cashpilot.scenarios import ScenarioError
 from cashpilot.storage import StorageError
 from gui import widgets
+from gui.activity_page import ActivityPage
+from gui.attention_page import AttentionPage
 from gui.cash_page import CashPage
 from gui.home_page import HomePage
 from gui.import_page import ImportPage
 from gui.performance_page import PerformancePage
+from gui.share_page import SharePage
 from gui.start_page import StartPage
 from gui.transactions_page import TransactionsPage
 
@@ -70,7 +74,8 @@ PAGES = [
     ("settings", "Settings", 19, "option 11 (Settings)"),
 ]
 BUILT_PAGES = {"home": HomePage, "import": ImportPage, "transactions": TransactionsPage,
-               "performance": PerformancePage, "cash": CashPage}
+               "performance": PerformancePage, "cash": CashPage, "attention": AttentionPage,
+               "share": SharePage, "activity": ActivityPage}
 
 # Buttons on the home screen name what they open: (page, options for the page).
 # The budget lives on the "Budget vs actual" tab of "How am I doing?".
@@ -144,6 +149,10 @@ class CashPilotApp:
 
     def ask_choice(self, heading, message, options):
         return widgets.choose(self.root, heading, message, options)
+
+    def open_in_browser(self, path):
+        """Open a saved report (an HTML file) in the web browser."""
+        webbrowser.open(Path(path).as_uri())       # as_uri() turns the path into file:///...
 
     def ask_open_file(self):
         """The file picker for a bank CSV. Returns the chosen path, or "" if cancelled."""

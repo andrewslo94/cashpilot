@@ -1390,3 +1390,41 @@ and performance (Feature 3) and the cash forecast (Feature 4), with charts.
   assumptions are always shown (a spec requirement).
 - **The budget editor shows the recent 3-month average next to each box,** so the owner can
   set realistic numbers without calculating anything.
+
+## 2026-12-04 - Step 18: Attention, Share, and Activity history in the window
+
+**What I asked the coding agent to do:** Build "What needs my attention?" (Feature 5),
+"Share a report" (Feature 8), and the activity history in the window.
+
+**What was built:**
+- `gui/attention_page.py` (new):
+  - A one-line summary first ("Open flags: 5 warnings, 1 info"), then each risk flag, most
+    serious first.
+  - "Open" on a flag shows what was found, why it matters, and what to consider.
+  - I can mark it Reviewed - OK, Needs action, or Dismiss, with an optional note. Reviewed
+    flags stay hidden until their numbers change, and checks that couldn't run are explained
+    at the bottom.
+- `gui/share_page.py` (new): the owner, lender, and investor reports, each explaining who it's
+  for and what's inside, with "Make this report" (or all three) and "Open" buttons that show
+  the report in the browser. Reports already made are listed too.
+- `gui/activity_page.py` (new): everything CashPilot has changed, newest first, with a filter
+  by kind of activity.
+- `app.py`: the three pages are built, and reports open in the web browser.
+- 17 new window tests. 430 tests pass in total.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **A leftover in a test.** The agent accidentally left three meaningless lines in the layout
+  check while writing it. It noticed before running the tests and removed them.
+- **Nothing was cut off** at the smallest window size on any of the three new pages, including
+  with a flag opened and right after making a report. The layout check now covers 18 screens.
+
+**Decisions made and why:**
+- **Flags start closed, with "Open" for the details** (Brain Fry): the owner sees the list and
+  the levels at a glance, and reads the full explanation only for the ones they choose.
+- **Reports open only when the owner clicks "Open",** rather than popping up browser windows
+  by themselves.
+- **The chart libraries load only when a report is made,** so the Share page opens instantly.
+- **The report names and activity labels are copied** from `reports.py` and `main.py`, with
+  tests that they match, so the window and the terminal always use the same words.
