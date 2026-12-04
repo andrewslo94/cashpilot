@@ -91,6 +91,7 @@ class CashPage(tk.Frame):
     def __init__(self, parent, app, data):
         super().__init__(parent, background=widgets.BACKGROUND)
         self.app = app
+        self.pending_chart = None      # a chart waiting to be drawn (see destroy)
         page = widgets.ScrollableFrame(self)
         page.pack(fill="both", expand=True)
         content = tk.Frame(page.inner, background=widgets.BACKGROUND, padx=28, pady=20)
@@ -135,7 +136,7 @@ class CashPage(tk.Frame):
         self.chart_holder.pack(fill="x")
         self.chart_note = widgets.text(self.chart_holder, "Drawing the chart...",
                                        color=widgets.MUTED, pady=(6, 0))
-        self.after_idle(self.draw_chart)
+        self.pending_chart = self.after_idle(self.draw_first_chart)
 
         # 4. The assumptions (always shown).
         assumptions = widgets.panel(content)
@@ -153,6 +154,17 @@ class CashPage(tk.Frame):
         self.table_button.pack(anchor="w")
         self.table_holder = tk.Frame(table_box, background=widgets.SURFACE)
         self.table_holder.pack(fill="x")
+
+    def destroy(self):
+        """Close the page, first cancelling a chart that's waiting to be drawn."""
+        if self.pending_chart is not None:
+            self.after_cancel(self.pending_chart)
+        super().destroy()
+
+    def draw_first_chart(self):
+        """The scheduled first drawing (see __init__): no longer waiting, so draw it now."""
+        self.pending_chart = None
+        self.draw_chart()
 
     def draw_chart(self):
         """Replace "Drawing the chart..." with the forecast chart."""

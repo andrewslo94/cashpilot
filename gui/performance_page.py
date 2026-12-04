@@ -217,6 +217,7 @@ class PerformancePage(tk.Frame):
     def __init__(self, parent, app, data, month=None, tab=None, message=None, editing=False):
         super().__init__(parent, background=widgets.BACKGROUND)
         self.app = app
+        self.pending_chart = None      # a chart waiting to be drawn (see destroy)
         self.data = data
         self.transactions = data["transactions"]
         self.types = data["types"]
@@ -265,7 +266,7 @@ class PerformancePage(tk.Frame):
         if tab in dict(TABS):
             self.notebook.select([key for key, _label in TABS].index(tab))
         self.notebook.bind("<<NotebookTabChanged>>", lambda event: self.draw_chart())
-        self.after_idle(self.draw_chart)        # after the page is on screen
+        self.pending_chart = self.after_idle(self.draw_first_chart)   # once it's on screen
 
     # --- Month, summary, and charts ----------------------------------------------
 
@@ -293,6 +294,17 @@ class PerformancePage(tk.Frame):
     def current_tab(self):
         """The key of the tab that's showing, e.g. "budget"."""
         return TABS[self.notebook.index("current")][0]
+
+    def destroy(self):
+        """Close the page, first cancelling a chart that's waiting to be drawn."""
+        if self.pending_chart is not None:
+            self.after_cancel(self.pending_chart)
+        super().destroy()
+
+    def draw_first_chart(self):
+        """The scheduled first drawing (see __init__): no longer waiting, so draw it now."""
+        self.pending_chart = None
+        self.draw_chart()
 
     def draw_chart(self):
         """Draw the showing tab's chart the first time the tab is opened."""

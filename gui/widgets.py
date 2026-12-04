@@ -87,6 +87,9 @@ def setup_style(root):
     style.map("Current.Sidebar.TButton", background=[("active", SIDEBAR_CURRENT)])
     style.configure("TEntry", padding=6)
     style.configure("TCombobox", padding=6)
+    # Checkboxes and choice buttons that sit on a white panel.
+    style.configure("Panel.TCheckbutton", background=SURFACE, font=BODY)
+    style.configure("Panel.TRadiobutton", background=SURFACE, font=BODY)
     root.bind_all("<MouseWheel>", scroll_with_wheel, add="+")
     root.bind_all("<Button-4>", scroll_with_wheel, add="+")    # Linux wheel up
     root.bind_all("<Button-5>", scroll_with_wheel, add="+")    # Linux wheel down

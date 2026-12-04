@@ -269,7 +269,7 @@ class TransactionsPage(tk.Frame):
             side="left", padx=8)
         self.save_rule = tk.BooleanVar(value=True)
         ttk.Checkbutton(bottom, style="Panel.TCheckbutton", variable=self.save_rule,
-                        text="Remember this for future imports (save a rule)").pack(
+                        text="Save a rule for future imports").pack(
             anchor="w", pady=(10, 2))
         keyword_line = tk.Frame(bottom, background=widgets.SURFACE)
         keyword_line.pack(fill="x")

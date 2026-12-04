@@ -34,6 +34,7 @@ from cashpilot.scenarios import ScenarioError
 from cashpilot.storage import StorageError
 from gui import widgets
 from gui.activity_page import ActivityPage
+from gui.afford_page import AffordPage
 from gui.attention_page import AttentionPage
 from gui.cash_page import CashPage
 from gui.home_page import HomePage
@@ -75,7 +76,7 @@ PAGES = [
 ]
 BUILT_PAGES = {"home": HomePage, "import": ImportPage, "transactions": TransactionsPage,
                "performance": PerformancePage, "cash": CashPage, "attention": AttentionPage,
-               "share": SharePage, "activity": ActivityPage}
+               "share": SharePage, "activity": ActivityPage, "afford": AffordPage}
 
 # Buttons on the home screen name what they open: (page, options for the page).
 # The budget lives on the "Budget vs actual" tab of "How am I doing?".

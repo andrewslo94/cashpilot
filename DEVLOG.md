@@ -1428,3 +1428,53 @@ and performance (Feature 3) and the cash forecast (Feature 4), with charts.
 - **The chart libraries load only when a report is made,** so the Share page opens instantly.
 - **The report names and activity labels are copied** from `reports.py` and `main.py`, with
   tests that they match, so the window and the terminal always use the same words.
+
+## 2026-12-04 - Step 19a: "Can I afford it?" and the Decision lab in the window
+
+**What I asked the coding agent to do:** Start Step 19 (I typed "step 7"; the agent took it as
+19, since Step 7 was finished on Dec 2). The agent split Step 19 in two because of the
+file-count rule: 19a is the Decision lab (Feature 6), 19b is What if…? and Settings.
+
+**What was built:**
+- `gui/afford_page.py` (new), "Can I afford it?", usability fix #7:
+  - **Quick check:** describe one purchase (cost, what it brings in or costs each month, how
+    long it lasts, cash or loan). The answer comes first in plain words: "Yes, you can afford
+    it", "Not comfortably: …", or "No: …". Then the numbers, "Is it worth it?" (payback, NPV,
+    IRR), and the assumptions.
+  - **Saved decisions:** every saved check or comparison, newest first.
+- `gui/decision_lab.py` (new), the Advanced tabs, with the same math and wording as the
+  terminal version:
+  - **Compare options:** up to 4 purchases, hires, or loan paydowns, side by side, checked
+    against my criteria and ranked by NPV.
+  - **Raise money:** a bank loan, a line of credit, or equity, side by side, with a summary
+    of each.
+- `app.py`, `gui/widgets.py`: the page is built, and two checkbox and choice-button styles are
+  set up once for every page.
+- 13 new window tests. 443 tests pass in total.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **TESTING.md scenario 2 matches exactly in the window:** the $250,000 loan is $5,190 a
+  month with DSCR -12.01 and "Affordable: No"; equity keeps 88.9% with 9.1 months of runway.
+  A test checks these numbers.
+- **A hidden bug from Step 17.** Looking at the full test output (not just the last lines)
+  showed stray "invalid command name … draw_chart" messages. A page that closed before its
+  chart was drawn left a scheduled call behind. The money pages now cancel it when they
+  close. The first fix wasn't complete (one message was left, from a chart drawn early); the
+  agent found the cause and fixed it, and the test output is now clean.
+- **The layout check got stronger and found an old problem.** It now measures checkboxes and
+  choice buttons too, and found the Transactions page's "Remember this for future imports
+  (save a rule)" cut off in a small window. It's now "Save a rule for future imports".
+- **A test that expected too little.** A test expected "It pays for itself in 10 months." as
+  a whole line, but the app adds a sentence after it. The test was fixed, not the app.
+
+**Decisions made and why:**
+- **The quick check answers the owner's real question first:** can I afford it without
+  dropping below my safety cushion (and, for a loan, within my debt limits)? "Is it worth it?"
+  (NPV, payback) comes second, because many purchases are needs, not investments.
+- **The full Decision lab stays, under Advanced,** so nothing from Feature 6 was dropped. The
+  simple version is for the coffee shop owner; the advanced one is for lenders and
+  investors.
+- **Every problem with the typed answers is listed at once,** so the owner fixes them in one
+  go.

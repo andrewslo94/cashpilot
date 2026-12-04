@@ -609,7 +609,9 @@ Submit as PDF or Word.
   - **Step 15 — Import with a file picker and column matching:** done 2026-12-04. 371 tests pass. Files: `cashpilot/importer.py`, `tests/test_importer.py`, `gui/import_page.py` (new), `app.py`, `tests/test_gui.py`. README's CSV format section and the terminal's import intro still describe only the exact column names; update them in Step 20.
   - **Step 16 — Transactions page (sort, change any category, rules, "What's this?"):** done 2026-12-04. 396 tests pass. Files: `cashpilot/categorizer.py`, `tests/test_categorizer.py`, `gui/transactions_page.py` (new), `app.py`, `tests/test_gui.py`, plus a one-line fix to `templates/general_small_business.json`.
   - **Step 17 — "How am I doing?" and "Will I run out of cash?":** done 2026-12-04. 413 tests pass. Files: `gui/performance_page.py` (new), `gui/cash_page.py` (new), `gui/widgets.py`, `app.py`, `tests/test_gui.py`.
-  - **Step 18 — "What needs my attention?", "Share a report", "Activity history":** built 2026-12-04, waiting for my test confirmation. 430 tests pass. Files: `gui/attention_page.py`, `gui/share_page.py`, `gui/activity_page.py` (all new), `app.py`, `tests/test_gui.py`. With this, features 1–5 and 8 and the cross-cutting pieces work in the window; Step 19 adds the Decision lab, What if…? and Settings.
+  - **Step 18 — "What needs my attention?", "Share a report", "Activity history":** done 2026-12-04. 430 tests pass. Files: `gui/attention_page.py`, `gui/share_page.py`, `gui/activity_page.py` (all new), `app.py`, `tests/test_gui.py`. With this, features 1–5 and 8 and the cross-cutting pieces work in the window; Step 19 adds the Decision lab, What if…? and Settings.
+  - Step 19 is split (file limit): **19a** = "Can I afford it?" and the full Decision lab (Feature 6); **19b** = "What if…?" (Feature 7) and Settings (the rest of Feature 1).
+  - **Step 19a — "Can I afford it?" (quick check + Advanced Decision lab + saved decisions):** built 2026-12-04, waiting for my test confirmation. 443 tests pass. Files: `gui/afford_page.py`, `gui/decision_lab.py` (both new), `app.py`, `gui/widgets.py`, `tests/test_gui.py`, plus small fixes to `gui/cash_page.py`, `gui/performance_page.py` (cancel a waiting chart when the page closes) and `gui/transactions_page.py` (a shorter checkbox label), found by stronger checks.
 - **Rubric checklist (§14.6) status:**
   - **Done:** purpose & user shown in the app and README; ≥3 connected actions; uses data; lasting output; ≥2 rules; foreseeable problems handled; tests plus TESTING.md (screenshots still to add); only stdlib + pandas + seaborn; sample data and sample reports included; disclaimer and assumptions shown.
   - **Still open:** the public GitHub repo with the fresh-clone check from GitHub (items 2–4 above), and DEVLOG completeness (item 6 above).
@@ -931,7 +933,7 @@ Submit as PDF or Word.
         - groups from `group_uncategorized`, up to 20, biggest first, listed as "KEY (count)"
         - the chosen group's transactions in a small table, with the amount and dates
         - a category drop-down showing "Name (type in plain words)", with a "What's this?" for the chosen type (`TYPE_TERMS` maps types to glossary entries)
-        - "Remember this for future imports (save a rule)", on by default, with the keyword prefilled from the group
+        - "Save a rule for future imports", on by default, with the keyword prefilled from the group
         - "Sort N transactions"
         - If the keyword isn't exact, the owner sees `reach_text` and chooses "Save the rule", "Go on without a rule", or Cancel. A rule = `create_rule` + `assign_group` for the rest of the group, as in the terminal.
         - With nothing left to sort, it says so and the page opens on the All tab.
@@ -993,3 +995,26 @@ Submit as PDF or Word.
       - the first 40, then "Show N older entries"
       - `activity_page.ACTION_LABELS` copies `main.ACTION_LABELS` (tested). A read problem shows a WARNING line; an empty log says "No activity recorded yet."
     - **The layout test** covers 18 screens (adding: a flag opened, the Share page after making a report, and the activity history).
+41. **"Can I afford it?" and the Decision lab (Step 19a):**
+    - **Page** (`gui/afford_page.py`):
+      - the title, a "What's this?" (cushion, runway, DSCR, payback, NPV, IRR, useful life), and "decision support, not advice" wording
+      - "Today:" (cash, average month, runway, cushion, DSCR) from `decisions.starting_point`
+      - Tabs: Quick check · Advanced: compare options · Advanced: raise money · Saved decisions
+      - Without a complete month, only Saved decisions is shown, with Import offered.
+    - **Quick check** (usability fix #7):
+      - Questions: what it is (blank → "This purchase"), cost, extra money in and extra cost each month (default 0), months it will be useful, and pay "From my cash" or "With a new loan" (rate, term).
+      - It is built with `decisions.investment_option` (no salvage) and `evaluate_option`.
+      - **`quick_answer(result, start)`** gives the answer:
+        - "No…" (CRITICAL) if the lowest cash in 12 months is below $0
+        - otherwise "Not comfortably: …" (WARNING), listing the cushion shortfall and any failed debt checks
+        - otherwise "Yes, you can afford it…" (GOOD), adding "and the loan payments fit your limits" for a loan
+      - Then: "The numbers" (cash after paying, lowest cash, cushion, runway, and the loan payment and DSCR for a loan) with the cash and debt criteria (MET / NOT MET / N/A); "Is it worth it?" (`worth_it_sentence`, plus payback, NPV, IRR); the assumptions; and "Save this check" (`capital_record` with one option).
+    - **Advanced** (`gui/decision_lab.py`; the same numbers and wording as the terminal):
+      - **Compare options:** add 1–4 options. The kinds are investment, new hire, and pay down a loan (offered only with loans; the default name leaves out a bank in brackets). The hire's defaults are `payroll_burden_pct` and `max_payback_months`. Each added option can be removed, Add is disabled at 4, and "Compare N options" shows the ranks, the side-by-side table (`capital_rows`), each option's criteria, paydown savings, `RANKING_NOTE`, the assumptions, and "Save this comparison".
+      - **Raise money:** the amount; "Include a bank loan" (rate, term default 60), "line of credit" (rate), "equity raise" (pre-money), all ticked by default; then Compare shows the table (`funding_rows`), each summary, `NOT_ADVICE`, the assumptions, and Save. It matches TESTING.md scenario 2 exactly.
+      - Typed numbers are read by `read_number`: blank means the default or a problem, $ and commas are fine, whole numbers where needed. Every problem is listed under "Please check your answers". Range checks come from `decisions.py` (DecisionError → "That couldn't be calculated").
+    - **Saved decisions:** newest first in a list; choosing one shows it (`show_saved_decision`, like the terminal). Saving from any tab opens this tab with a GOOD "Saved "<title>". It's in your reports too."
+    - **Styles:** `Panel.TCheckbutton` and `Panel.TRadiobutton` are set up once in `widgets.setup_style`.
+    - **Fixes found by stronger checks:**
+      - The money pages now cancel a chart that's waiting to be drawn when the page closes (`pending_chart`, `draw_first_chart`, `destroy`). Before, closing a page quickly could leave a stray "invalid command name …draw_chart" message (seen in test output).
+      - The layout test also measures checkboxes and choice buttons now, which found the Transactions checkbox cut off at 940x600 (now "Save a rule for future imports"). It covers 21 screens.

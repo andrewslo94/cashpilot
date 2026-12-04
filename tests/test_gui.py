@@ -24,12 +24,13 @@ from tkinter import ttk
 from unittest import mock
 
 import app
-from cashpilot import (categorizer, forecast, glossary, insights, profile, risk, statements,
-                       storage)
+from cashpilot import (categorizer, decisions, forecast, glossary, insights, profile, risk,
+                       statements, storage)
 from cashpilot.profile import ProfileError
 from cashpilot.storage import StorageError
-from gui import (activity_page, attention_page, cash_page, home_page, import_page,
-                 performance_page, share_page, start_page, transactions_page, widgets)
+from gui import (activity_page, afford_page, attention_page, cash_page, decision_lab,
+                 home_page, import_page, performance_page, share_page, start_page,
+                 transactions_page, widgets)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ANSWER_KEY = json.loads((PROJECT_ROOT / "sample_data" / "expected_totals.json").read_text())
@@ -1073,6 +1074,215 @@ class TestActivityPage(WindowTest):
         self.assertIn("No activity recorded yet.", self.shown())
 
 
+class TestAffordPage(WindowTest):
+    """Can I afford it? The quick check, and the full Decision lab under Advanced."""
+
+    def open(self, sample):
+        self.click(sample)
+        self.click("Can I afford it?")
+        return self.app.content.winfo_children()[0]
+
+    def page(self):
+        return self.app.content.winfo_children()[0]
+
+    def fill(self, boxes, **values):
+        for key, value in values.items():
+            boxes[key].set(value)
+
+    def test_the_plain_answer(self):
+        start = {"cushion": 100.0}
+        cash_row = {"label": "Keeps cash above your cushion", "passed": True, "detail": "-"}
+        npv_rows = [{"label": "NPV", "passed": True, "detail": "-"}] * 2
+        not_applicable = {"label": "DSCR", "passed": None, "detail": "Not applicable"}
+        paid_from_cash = {"lowest_cash": 150.0, "criteria": npv_rows + [cash_row, not_applicable]}
+        self.assertEqual(afford_page.quick_answer(paid_from_cash, start),
+                         ("good", "Yes, you can afford it: your cash stays above your safety "
+                                  "cushion."))
+        loan_ok = dict(paid_from_cash, criteria=npv_rows + [cash_row, dict(
+            not_applicable, passed=True), dict(not_applicable, passed=True)])
+        self.assertEqual(afford_page.quick_answer(loan_ok, start)[1],
+                         "Yes, you can afford it: your cash stays above your safety cushion, "
+                         "and the loan payments fit your limits.")
+        too_low = dict(paid_from_cash, lowest_cash=80.0)
+        self.assertEqual(afford_page.quick_answer(too_low, start),
+                         ("warning", "Not comfortably: your cash would drop to $80, below your "
+                                     "safety cushion of $100."))
+        weak_debt = dict(loan_ok, criteria=npv_rows + [cash_row, dict(
+            not_applicable, passed=False, detail="DSCR would be 0.90 (your minimum is 1.25)")])
+        self.assertEqual(afford_page.quick_answer(weak_debt, start)[1],
+                         "Not comfortably: DSCR would be 0.90 (your minimum is 1.25).")
+        self.assertEqual(afford_page.quick_answer(dict(paid_from_cash, lowest_cash=-5.0), start),
+                         ("critical", "No: at your current pace, your cash would fall to -$5 "
+                                      "within 12 months."))
+
+    def test_a_quick_check_you_can_afford(self):
+        page = self.open("Riverbend Coffee Co.")
+        self.fill(page.quick, name="Espresso machine", cost="12,000", monthly_in="1500",
+                  monthly_cost="300", life="36")
+        self.click("Can I afford it?", index=-1)           # the button, not the menu
+        shown = self.shown()
+        data = app.load_business_data(self.app.folder)
+        start = decisions.starting_point(data["profile"], data["transactions"], data["types"],
+                                         data["settings"])
+        for text in ("GOOD", "Yes, you can afford it: your cash stays above your safety cushion.",
+                     "Cash right after paying", f"${start['cash'] - 12000:,.0f}",
+                     "Assumptions", "This is decision support, not advice."):
+            self.assertIn(text, shown)
+        self.assertTrue(any(text.startswith("It pays for itself in 10 months.")
+                            for text in shown))
+
+    def test_a_purchase_that_isnt_comfortable(self):
+        page = self.open("Riverbend Coffee Co.")
+        self.fill(page.quick, cost="100000", life="60")
+        self.click("Can I afford it?", index=-1)
+        result = page.quick_result
+        self.assertLess(result["lowest_cash"], page.start["cushion"])
+        self.assertIn(f"Not comfortably: your cash would drop to "
+                      f"${result['lowest_cash']:,.0f}, below your safety cushion of "
+                      f"${page.start['cushion']:,.0f}.", self.shown())
+        self.assertIn("It doesn't bring in more than it costs each month, so it won't pay for "
+                      "itself. That can still be fine for something you simply need.",
+                      self.shown())
+
+    def test_a_business_running_out_of_cash(self):
+        page = self.open("Nimbus Labs")
+        self.fill(page.quick, cost="5000", life="36")
+        self.click("Can I afford it?", index=-1)
+        self.assertEqual(afford_page.quick_answer(page.quick_result, page.start)[0], "critical")
+        self.assertIn("CRITICAL", self.shown())
+
+    def test_quick_check_problems(self):
+        page = self.open("Riverbend Coffee Co.")
+        self.fill(page.quick, cost="", life="three years")
+        self.click("Can I afford it?", index=-1)
+        self.assertEqual(self.errors[-1], ("Please check your answers",
+                                           "Cost: please enter a number.\n"
+                                           "Months it will be useful: \"three years\" isn't a "
+                                           "number."))
+        self.fill(page.quick, cost="1000", life="12", loan_rate="150", loan_months="24")
+        page.pay_with.set("loan")
+        self.click("Can I afford it?", index=-1)             # checked by decisions.py
+        self.assertEqual(self.errors[-1][0], "That couldn't be calculated")
+        self.assertIn("interest rate", self.errors[-1][1])
+
+    def test_save_a_quick_check(self):
+        page = self.open("Riverbend Coffee Co.")
+        self.fill(page.quick, name="Espresso machine", cost="12000", monthly_in="1500",
+                  life="36")
+        self.click("Can I afford it?", index=-1)
+        self.click("Save this check (for your reports)")
+        self.assertEqual(self.page().notebook.index("current"), 3)        # Saved decisions
+        saved = decisions.load_decisions(self.app.folder)
+        self.assertEqual([record["title"] for record in saved], ["Compared: Espresso machine"])
+        self.assertIn('Saved "Compared: Espresso machine". It\'s in your reports too.',
+                      self.shown())
+        self.assertEqual(storage.read_audit_log(self.app.folder)[-1]["action"], "decision_saved")
+
+    def test_compare_uses_of_money(self):
+        page = self.open("Riverbend Coffee Co.")
+        compare = page.compare
+        self.fill(compare.answers, name="Second espresso machine", upfront="12000",
+                  monthly_in="1500", monthly_cost="300", life="36", salvage="1000")
+        self.click("Add this option")
+        compare.kind.set("New hire")
+        self.fill(compare.answers, name="Weekend barista", salary="3200", benefit="4500",
+                  months="24", start="2", hiring_cost="500")
+        self.click("Add this option")
+        compare.kind.set("Pay down a loan")
+        self.fill(compare.answers, extra="10000")
+        self.click("Add this option")
+        self.assertEqual([option["name"] for option in compare.options],
+                         ["Second espresso machine", "Weekend barista",
+                          "Pay down Espresso equipment loan"])
+        self.click("Compare 3 options")
+        # The same answer the logic gives directly (and the sample report shows).
+        settings = page.data["settings"]
+        expected = decisions.compare_options(compare.options, page.start, settings)
+        shown = self.shown()
+        for rank, result in enumerate(expected, start=1):
+            self.assertIn(f"#{rank}  {result['name']} "
+                          f"({decisions.KIND_LABELS[result['kind']]})", shown)
+            self.assertIn(f"${result['npv']:,.0f}".replace("$-", "-$"), shown)
+        self.assertIn(decisions.RANKING_NOTE, shown)
+        self.assertIn("MET", shown)
+        self.click("Save this comparison (for your reports)")
+        self.assertEqual(decisions.load_decisions(self.app.folder)[0]["title"],
+                         "Compared: " + ", ".join(result["name"] for result in expected))
+
+    def test_adding_and_removing_options(self):
+        page = self.open("Riverbend Coffee Co.")
+        compare = page.compare
+        self.assertEqual(compare.compare_button.instate(["disabled"]), True)   # nothing yet
+        compare.kind.set("New hire")
+        self.click("Add this option")
+        self.assertEqual(self.errors[-1][0], "Please check your answers")
+        self.assertIn("Monthly salary: please enter a number.", self.errors[-1][1])
+        for number in range(4):
+            compare.kind.set("New hire")
+            self.fill(compare.answers, name=f"Hire {number}", salary="3000")
+            self.click("Add this option")
+        self.assertTrue(compare.add_button.instate(["disabled"]))          # 4 is the most
+        self.click("Remove", index=0)
+        self.assertEqual([option["name"] for option in compare.options],
+                         ["Hire 1", "Hire 2", "Hire 3"])
+        self.assertFalse(compare.add_button.instate(["disabled"]))
+
+    def test_no_loans_no_paydown(self):
+        page = self.open("Nimbus Labs")
+        combo = [item for item in all_widgets(page.compare) if isinstance(item, ttk.Combobox)][0]
+        self.assertNotIn("Pay down a loan", combo.cget("values"))
+
+    def test_ways_to_raise_money_scenario_2(self):
+        page = self.open("Nimbus Labs")
+        money = page.raise_money
+        self.fill(money.answers, amount="250,000", loan_rate="9", loan_months="60",
+                  pre_money="$2,000,000")
+        money.include["credit"].set(False)
+        self.click("Compare", index=-1)                    # the Raise money tab's button
+        shown = self.shown()
+        # TESTING.md scenario 2.
+        for text in ("$5,190", "-12.01", "8.4 mo", "88.9%", "9.1 mo",
+                     "Does not meet your criteria because: DSCR would be -12.01 (your minimum "
+                     "is 1.25).", decision_lab.NOT_ADVICE):
+            self.assertTrue(any(text in item for item in shown), text)
+        self.click("Save this comparison (for your reports)")
+        record = decisions.load_decisions(self.app.folder)[0]
+        self.assertEqual(record["title"], "Funding $250,000: bank loan vs equity")
+        self.assertEqual(record["proposed_loan"]["months"], 60)
+        self.assertIn("Funding $250,000: bank loan vs equity", self.shown())   # the Saved tab
+
+    def test_raise_money_problems(self):
+        page = self.open("Nimbus Labs")
+        money = page.raise_money
+        for key in money.include:
+            money.include[key].set(False)
+        self.fill(money.answers, amount="1000")
+        self.click("Compare", index=-1)
+        self.assertEqual(self.errors[-1], ("That couldn't be calculated",
+                                           "Choose at least one way to raise the money."))
+
+    def test_no_complete_month_yet(self):
+        profile.create_business(profile.new_profile("Corner Cafe", "coffee_shop", 0,
+                                                    "2026-12-01"), self.businesses)
+        self.app.open_business(storage.business_folder("corner_cafe", self.businesses))
+        self.click("Can I afford it?")
+        self.assertIn("CashPilot needs at least one complete month of transactions before it "
+                      "can check a decision.", self.shown())
+        self.assertEqual(self.page().notebook.index("end"), 1)       # only Saved decisions
+        self.assertIn("No saved decisions yet. Save a check or a comparison to see it here and "
+                      "in your reports.", self.shown())
+
+    def test_helpers(self):
+        self.assertEqual(decision_lab.format_irr(None), "N/A")
+        self.assertEqual(decision_lab.format_irr(0.1234), "12.3%")
+        self.assertEqual(decision_lab.format_irr(25), "over 1,000%")
+        self.assertEqual(decision_lab.format_runway(None), "no limit")
+        problems = []
+        box = tk.StringVar(master=self.root, value="2.5")
+        self.assertIsNone(decision_lab.read_number(box, "Months", problems, whole=True))
+        self.assertEqual(problems, ["Months must be a whole number."])
+
+
 def measure_layout(businesses_dir):
     """
     Open the window at its smallest allowed size (invisible: fully transparent),
@@ -1092,8 +1302,8 @@ def measure_layout(businesses_dir):
         for _ in range(3):
             root.update()
         return [item.cget("text") or "(a chart)" for item in all_widgets(root)
-                if isinstance(item, (tk.Label, ttk.Button)) and item.winfo_ismapped()
-                and (item.cget("text") or item.cget("image"))
+                if isinstance(item, (tk.Label, ttk.Button, ttk.Checkbutton, ttk.Radiobutton))
+                and item.winfo_ismapped() and (item.cget("text") or item.cget("image"))
                 and (item.winfo_reqwidth() > item.winfo_width() + 2
                      or item.winfo_reqheight() > item.winfo_height() + 2)]
 
@@ -1143,6 +1353,25 @@ def measure_layout(businesses_dir):
     results["share: after making a report"] = cut_off()
     window.show_page("activity")
     results["activity history"] = cut_off()
+    window.show_page("afford")
+    page = window.content.winfo_children()[0]
+    for key, value in (("cost", "12000"), ("monthly_in", "1500"), ("life", "36")):
+        page.quick[key].set(value)
+    page.check()
+    results["can I afford it: quick check"] = cut_off()
+    page.notebook.select(1)
+    for key, value in (("name", "Machine"), ("upfront", "12000"), ("monthly_in", "1500"),
+                       ("life", "36")):
+        page.compare.answers[key].set(value)
+    page.compare.add()
+    page.compare.compare()
+    results["can I afford it: compare options"] = cut_off()
+    page.notebook.select(2)
+    for key, value in (("amount", "50000"), ("loan_rate", "9"), ("credit_rate", "12"),
+                       ("pre_money", "1000000")):
+        page.raise_money.answers[key].set(value)
+    page.raise_money.compare()
+    results["can I afford it: raise money"] = cut_off()
     root.destroy()
     print(json.dumps(results))
 
@@ -1162,7 +1391,7 @@ class TestLayout(unittest.TestCase):
                 self.fail("The layout check didn't finish within 2 minutes.")
         self.assertEqual(finished.returncode, 0, finished.stderr)
         results = json.loads(finished.stdout.strip().splitlines()[-1])
-        self.assertEqual(len(results), 18)
+        self.assertEqual(len(results), 21)
         for screen, cut in results.items():
             self.assertEqual(cut, [], screen)
 
