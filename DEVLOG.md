@@ -1232,3 +1232,55 @@ home screen.
 - **Errors after any click show a message, never a crash,** using the same wording as the
   terminal version. Unexpected errors are saved to `businesses/error_log.txt`.
 - **The same "clam" look on Mac and Windows,** so the colors work the same on both.
+
+## 2026-12-03 - Step 15: Importing a bank file in the window (file picker + column matching)
+
+**What I asked the coding agent to do:** Build the windowed Import page, including usability
+fix #3: a file picker instead of typing a path, and a "match your columns" step so real bank
+exports work.
+
+**What was built:**
+- `cashpilot/importer.py`:
+  - **Common bank column names are recognized,** like "Transaction Date", "Posting Date",
+    "Memo", "Payee", or "Amount ($)". Capitals, spaces, and punctuation don't matter.
+  - **Separate Debit/Credit (or Withdrawals/Deposits) columns** are combined into one amount.
+  - **The owner can choose which column holds what,** for files whose names CashPilot doesn't
+    know.
+  - **A credit-card option** handles files where money going out is a positive number.
+  - **The audit log records** the columns that were chosen.
+  - The terminal version and the samples get the automatic name matching too, with no
+    changes to `main.py`.
+- `gui/import_page.py` (new), in three steps, saving nothing until the owner clicks Import:
+  1. Choose the file with the normal file picker.
+  2. Match your columns: one drop-down per field, set to CashPilot's guess, with an example
+     value from the file next to it.
+  3. Check before saving: what's ready, what was skipped and why (with the file's values),
+     then Import. Afterwards, "Sort them now" leads to the uncategorized transactions.
+- `app.py`: the Import page is now built, and the app has the file picker.
+- Tests: 12 new importer tests and 7 new window tests. 371 tests pass in total.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **An old test had to change.** A test expected a file with a "Memo" column to fail with
+  "missing description". Recognizing "Memo" is now the point, so the test uses a name
+  CashPilot doesn't know ("Reference"), and a new test shows "Memo" works.
+- **The layout test caught a real problem.** At the smallest window size, the example values
+  next to the column choices were cut off. The drop-downs are now narrower, and long names
+  and examples wrap onto a second line.
+- **Wording.** "1 with amount is not a number" became "1 row: amount is not a number".
+
+**Decisions made and why:**
+- **The importer guesses, the owner confirms.** Guessing alone could silently read the wrong
+  column, and choosing alone is a chore. Guess-and-check with real examples from the file
+  keeps it quick and safe.
+- **The more likely name wins.** If a file has two matching columns (like "Transaction Date"
+  and "Posted Date"), the one earlier in CashPilot's list is used, and the other is listed as
+  not used.
+- **Money in/out signs are ignored.** Some banks write debits as "-45.00" in the Debit
+  column. The column, not the sign, decides the direction.
+- **The credit-card option is a checkbox, not a guess.** CashPilot can't tell from the
+  numbers whether a file shows money out as positive, so the owner says so.
+- **Not handled yet:** bank files with extra lines above the column names, or with no column
+  names at all. The owner would need to delete those lines first. This goes in the README's
+  limitations (Step 20).

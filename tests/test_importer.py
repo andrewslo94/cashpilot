@@ -163,9 +163,11 @@ class TestFileProblems(ImporterTestCase):
         self.assert_file_error(self.write_file(HEADER), "no transactions")
 
     def test_missing_column_is_named(self):
-        path = self.write_file("Date,Memo,Amount\n2026-11-02,Coffee,4.50\n")
+        # "Reference" isn't a name CashPilot knows for the description ("Memo" is, since Step 15).
+        path = self.write_file("Date,Reference,Amount\n2026-11-02,Coffee,4.50\n")
         self.assert_file_error(path, "missing the required column(s): description",
-                               "it has: Date, Memo, Amount")
+                               "it has: Date, Reference, Amount",
+                               "you can choose which column holds what")
 
     def test_file_without_a_header_row(self):
         path = self.write_file("2026-11-02,SQUARE DEPOSIT,1523.40\n")
@@ -224,6 +226,132 @@ class TestRows(ImporterTestCase):
             with self.subTest(file=path.name):
                 report = importer.check_file(path, [])
                 self.assertEqual(report["transactions"][0]["description"], "CAFÉ SUPPLY")
+
+
+class TestColumnMatching(ImporterTestCase):
+    """Real bank files use other column names, or separate money in / money out columns."""
+
+    def test_the_lists_of_names_are_clean_and_never_overlap(self):
+        seen = {}
+        for field, names in importer.COLUMN_NAMES.items():
+            self.assertIn(field, importer.FIELDS)
+            for name in names:
+                self.assertEqual(importer.clean_column_name(name), name)
+                self.assertNotIn(name, seen, f"'{name}' is listed for {seen.get(name)} too")
+                seen[name] = field
+        self.assertEqual(set(importer.FIELD_LABELS), set(importer.FIELDS))
+
+    def test_punctuation_in_names_is_ignored(self):
+        self.assertEqual(importer.clean_column_name("Trans. Date"), "trans date")
+        self.assertEqual(importer.clean_column_name(" Amount ($) "), "amount")
+        self.assertEqual(importer.clean_column_name("Memo/Description"), "memo description")
+
+    def test_common_bank_names(self):
+        report = self.check_text("Transaction Date,Memo,Amount ($),Payee,Account Number\n"
+                                 "11/02/2026,OFFICE DEPOT,-45.10,Office Depot,Checking 1234\n")
+        transaction = report["transactions"][0]
+        self.assertEqual((transaction["date"], transaction["description"], transaction["amount"],
+                          transaction["counterparty"], transaction["account"]),
+                         ("2026-11-02", "OFFICE DEPOT", -45.1, "Office Depot", "Checking 1234"))
+        self.assertEqual(report["columns"], {"date": "Transaction Date", "description": "Memo",
+                                             "amount": "Amount ($)", "counterparty": "Payee",
+                                             "account": "Account Number"})
+        self.assertFalse(report["columns_chosen"])
+
+    def test_the_more_likely_name_wins(self):
+        # Both are dates; "Transaction Date" comes first in the list, so the other is ignored.
+        report = self.check_text("Posted Date,Transaction Date,Description,Amount\n"
+                                 "2026-11-03,2026-11-02,RENT,-100\n")
+        self.assertEqual(report["transactions"][0]["date"], "2026-11-02")
+        self.assertEqual(report["ignored_columns"], ["Posted Date"])
+
+    def test_money_in_and_money_out_columns(self):
+        report = self.check_text("Date,Description,Debit,Credit\n"
+                                 "2026-11-02,RENT,1200.00,\n"
+                                 "2026-11-03,CARD SALES,,\"$1,500.25\"\n"
+                                 "2026-11-04,BANK FEE,-5.00,0.00\n"        # a minus sign is ignored
+                                 "2026-11-05,NOTHING HERE,,\n"
+                                 "2026-11-06,TYPO,abc,\n"
+                                 "2026-11-07,EVENS OUT,10,10\n")
+        amounts = [transaction["amount"] for transaction in report["transactions"]]
+        self.assertEqual(amounts, [-1200.0, 1500.25, -5.0])
+        problems = [(item["row"], item["problems"], item["values"]["amount"])
+                    for item in report["problem_rows"]]
+        self.assertEqual(problems, [
+            (5, ["missing amount"], "in (blank), out (blank)"),
+            (6, ["amount is not a number"], "in (blank), out abc"),
+            (7, ["zero amount"], "in 10, out 10"),
+        ])
+        self.assertEqual((report["total_in"], report["total_out"]), (1500.25, 1205.0))
+
+    def test_withdrawals_and_deposits_with_only_one_side(self):
+        report = self.check_text("Posting Date,Memo,Withdrawals\n2026-11-02,RENT,800\n")
+        self.assertEqual(report["transactions"][0]["amount"], -800.0)
+
+    def test_an_amount_column_wins_over_debit_and_credit(self):
+        report = self.check_text("Date,Description,Amount,Debit,Credit\n"
+                                 "2026-11-02,RENT,-100,100,\n")
+        self.assertEqual(report["transactions"][0]["amount"], -100.0)
+        self.assertEqual(report["ignored_columns"], ["Debit", "Credit"])
+
+    def test_guess_columns(self):
+        positions, repeated = importer.guess_columns(
+            ["Posting Date", "Details", "Memo", "Withdrawals", "Deposits", "Balance"])
+        self.assertEqual(positions, {"date": 0, "description": 2, "money_out": 3, "money_in": 4})
+        self.assertEqual(repeated, {})
+        positions, repeated = importer.guess_columns(["Date", "Amount", "amount"])
+        self.assertEqual((positions, repeated), ({"date": 0, "amount": 1}, {"amount": "amount"}))
+
+    def test_columns_chosen_by_hand(self):
+        path = self.write_file("When,What,How much,Who,Notes\n"
+                               "2026-11-02,RENT,-1500,Oak Street,paid\n")
+        with self.assertRaises(importer.ImportFileError):
+            importer.check_file(path, [])                     # nothing matches by name
+        report = importer.check_file(path, [], columns={"date": 0, "description": 1,
+                                                        "amount": 2, "counterparty": 3})
+        transaction = report["transactions"][0]
+        self.assertEqual((transaction["amount"], transaction["counterparty"]),
+                         (-1500.0, "Oak Street"))
+        self.assertEqual(report["ignored_columns"], ["Notes"])
+        self.assertTrue(report["columns_chosen"])
+        self.assertIn("; columns chosen: date = When, description = What, amount = How much, "
+                      "counterparty = Who", importer.describe_import(report))
+
+    def test_problems_with_chosen_columns(self):
+        cases = [
+            ({"amount": 2}, ["Choose the column that holds the date.",
+                             "Choose the column that holds the description."]),
+            ({"date": 0, "description": 1},
+             ["Choose an Amount column, or Money in and Money out columns."]),
+            ({"date": 0, "description": 1, "amount": 2, "money_out": 3},
+             ["Choose either one Amount column or Money in and Money out columns, not both."]),
+            ({"date": 0, "description": 0, "amount": 2}, ["Each column can only be used once."]),
+            ({"date": 0, "description": 1, "amount": 9}, ["A chosen column isn't in this file."]),
+        ]
+        for columns, problems in cases:
+            with self.subTest(columns=columns):
+                self.assertEqual(importer.column_problems(columns, 5), problems)
+        path = self.write_file("a,b,c,d,e\n2026-11-02,RENT,-1,x,y\n")
+        with self.assertRaises(importer.ImportFileError) as caught:
+            importer.check_file(path, [], columns={"amount": 2})
+        self.assertIn("Choose the column that holds the date.", str(caught.exception))
+
+    def test_money_out_shown_as_positive(self):
+        # A credit card file: purchases are positive, a payment to the card is negative.
+        path = self.write_file("Date,Description,Amount\n"
+                               "2026-11-02,OFFICE DEPOT,45.00\n"
+                               "2026-11-03,PAYMENT THANK YOU,-100.00\n")
+        report = importer.check_file(path, [], money_out_positive=True)
+        self.assertEqual([t["amount"] for t in report["transactions"]], [-45.0, 100.0])
+        self.assertIn("money out was shown as positive", importer.describe_import(report))
+
+    def test_preview(self):
+        path = self.write_file(" Date ,Memo,Amount\n2026-11-02,RENT,-1\n\n2026-11-03,FEE,-2\n"
+                               "2026-11-04,X,-3\n2026-11-05,Y,-4\n")
+        header, rows = importer.read_preview(path)
+        self.assertEqual(header, ["Date", "Memo", "Amount"])
+        self.assertEqual(rows, [["2026-11-02", "RENT", "-1"], ["2026-11-03", "FEE", "-2"],
+                                ["2026-11-04", "X", "-3"]])
 
 
 class TestDuplicatesAndSaving(ImporterTestCase):

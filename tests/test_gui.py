@@ -26,7 +26,7 @@ import app
 from cashpilot import glossary, insights, profile, storage
 from cashpilot.profile import ProfileError
 from cashpilot.storage import StorageError
-from gui import home_page, start_page, widgets
+from gui import home_page, import_page, start_page, widgets
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 ANSWER_KEY = json.loads((PROJECT_ROOT / "sample_data" / "expected_totals.json").read_text())
@@ -340,6 +340,130 @@ class TestOpeningAndErrors(WindowTest):
         self.assertIn("ZeroDivisionError", log)
 
 
+BANK_FILE = ("Posting Date,Memo,Withdrawals,Deposits,Balance\n"
+             "11/02/2026,SQUARE DEPOSIT,,1523.40,5000\n"
+             "11/03/2026,SYSCO FOOD SERVICES,412.18,,4588\n"
+             "11/04/2026,MYSTERY CHARGE,25.00,,4563\n"
+             "11/05/2026,BROKEN ROW,abc,,4500\n")
+
+
+class TestImportPage(WindowTest):
+    """Import a bank file in the window: choose it, match columns, check, save."""
+
+    def setUp(self):
+        super().setUp()
+        self.folder = profile.create_business(
+            profile.new_profile("Corner Cafe", "coffee_shop", 1000, "2026-10-31"),
+            self.businesses)
+        self.app.open_business(self.folder)
+        self.click("Import a bank file")
+
+    def choose(self, name, text):
+        """Pick a file (written into the temporary folder) with the file picker."""
+        path = self.businesses / name
+        path.write_text(text)
+        self.app.ask_open_file = lambda: str(path)
+        self.click("Choose a CSV file...")
+        return self.app.content.winfo_children()[0]          # the Import page
+
+    def test_a_bank_style_file(self):
+        page = self.choose("bank_export.csv", BANK_FILE)
+        self.assertEqual({field: choice.get() for field, choice in page.choices.items()}, {
+            "date": "Posting Date", "description": "Memo", "amount": import_page.NOT_USED,
+            "money_in": "Deposits", "money_out": "Withdrawals",
+            "counterparty": import_page.NOT_USED, "account": import_page.NOT_USED})
+        self.assertEqual(page.examples["money_out"].cget("text"), "e.g. 412.18")
+        self.click("Check the file")
+        shown = self.shown()
+        for line in ("Ready to import: 3", "Money in: $1,523.40", "Money out: $437.18",
+                     "Categorized by your rules: 2. Left to sort: 1.",
+                     "    1 row: amount is not a number", "Columns not used: Balance",
+                     'Row 5: amount is not a number. In the file: date "11/05/2026", '
+                     'description "BROKEN ROW", money in (blank), out abc.'):
+            self.assertIn(line, shown)
+        self.assertEqual(storage.load_transactions(self.folder), [])     # nothing saved yet
+
+        self.click("Import 3 new transactions")
+        saved = [(t["date"], t["amount"], t["category"])
+                 for t in storage.load_transactions(self.folder)]
+        self.assertEqual(saved, [("2026-11-02", 1523.4, "Card Sales"),
+                                 ("2026-11-03", -412.18, "Ingredients & Supplies"),
+                                 ("2026-11-04", -25.0, "Uncategorized")])
+        log = storage.read_audit_log(self.folder)[-1]
+        self.assertEqual(log["action"], "import")
+        self.assertIn("columns chosen: date = Posting Date, description = Memo", log["details"])
+        self.assertIn("Saved 3 transactions from bank_export.csv.", self.shown())
+        self.click("Sort them now")
+        self.assertEqual(self.app.current_page, "transactions")
+
+    def test_columns_chosen_by_hand(self):
+        page = self.choose("odd_names.csv", "When,What,How much\n2026-11-02,RENT,-1500\n")
+        self.assertEqual(page.choices["date"].get(), import_page.NOT_USED)
+        self.click("Check the file")
+        self.assertEqual(self.errors, [("Please check the columns",
+                                        "Choose the column that holds the date.\n"
+                                        "Choose the column that holds the description.\n"
+                                        "Choose an Amount column, or Money in and Money out "
+                                        "columns.")])
+        self.assertIsNone(page.report)
+        page.choices["date"].set("When")
+        page.choices["description"].set("What")
+        page.choices["amount"].set("How much")
+        self.assertEqual(page.examples["amount"].cget("text"), "e.g. -1500")
+        self.click("Check the file")
+        self.click("Import 1 new transaction")
+        self.assertEqual(storage.load_transactions(self.folder)[0]["amount"], -1500.0)
+
+    def test_money_out_shown_as_positive(self):
+        page = self.choose("card.csv", "Date,Description,Amount\n2026-11-02,OFFICE DEPOT,45\n")
+        page.money_out_positive.set(True)
+        self.click("Check the file")
+        self.assertEqual(page.report["transactions"][0]["amount"], -45.0)
+
+    def test_importing_the_same_file_again_adds_nothing(self):
+        self.choose("bank_export.csv", BANK_FILE)
+        self.click("Check the file")
+        self.click("Import 3 new transactions")
+        self.choose("bank_export.csv", BANK_FILE)
+        self.click("Check the file")
+        shown = self.shown()
+        self.assertIn("    3 already saved, or repeated in this file", shown)
+        self.assertIn("Nothing new to import, so there's nothing to save.", shown)
+        self.assertEqual(buttons(self.root, "Import 0 new transactions"), [])
+        self.assertEqual(len(storage.load_transactions(self.folder)), 3)
+
+    def test_the_malformed_sample_file(self):
+        self.app.ask_open_file = lambda: str(storage.SAMPLE_DATA_DIR /
+                                             "malformed_transactions.csv")
+        self.click("Choose a CSV file...")
+        self.click("Check the file")
+        shown = self.shown()
+        self.assertIn("Ready to import: 5", shown)
+        self.assertTrue(any(text.startswith("Row 4: amount is not a number.")
+                            and 'description "GUSTO PAYROLL", amount "abc".' in text
+                            for text in shown))
+
+    def test_cancelled_picker_and_a_file_that_isnt_csv(self):
+        page = self.app.content.winfo_children()[0]
+        self.app.ask_open_file = lambda: ""
+        self.click("Choose a CSV file...")
+        self.assertEqual((page.path, self.errors), (None, []))
+        notes = self.businesses / "notes.txt"
+        notes.write_text("hello")
+        self.app.ask_open_file = lambda: str(notes)
+        self.click("Choose a CSV file...")
+        self.assertEqual(self.errors[0][0], "That file couldn't be imported")
+        self.assertIn("notes.txt is not a .csv file", self.errors[0][1])
+
+    def test_home_buttons_lead_here(self):
+        for button_text in ("Import", "Import a bank file"):
+            with self.subTest(button=button_text):
+                self.click("Home")
+                self.click(button_text)
+                self.assertEqual(self.app.current_page, "import")
+                self.assertEqual(len(buttons(self.root, "Choose a CSV file...")), 1)
+
+
 def measure_layout(businesses_dir):
     """
     Open the window at its smallest allowed size (invisible: fully transparent),
@@ -371,6 +495,14 @@ def measure_layout(businesses_dir):
         results[slug] = cut_off()
     window.show_page("cash")
     results["a page that isn't built yet"] = cut_off()
+    bank_file = Path(businesses_dir) / "bank.csv"
+    bank_file.write_text(BANK_FILE)
+    window.ask_open_file = lambda: str(bank_file)
+    window.show_page("import")
+    page = window.content.winfo_children()[0]
+    page.choose_file()
+    page.check_file()
+    results["import: columns and summary"] = cut_off()
     root.destroy()
     print(json.dumps(results))
 
@@ -390,7 +522,7 @@ class TestLayout(unittest.TestCase):
                 self.fail("The layout check didn't finish within 2 minutes.")
         self.assertEqual(finished.returncode, 0, finished.stderr)
         results = json.loads(finished.stdout.strip().splitlines()[-1])
-        self.assertEqual(len(results), 5)
+        self.assertEqual(len(results), 6)
         for screen, cut in results.items():
             self.assertEqual(cut, [], screen)
 

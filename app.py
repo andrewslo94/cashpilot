@@ -22,7 +22,7 @@ import tkinter as tk
 import traceback
 from datetime import datetime
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 
 from cashpilot import categorizer, profile, risk, statements, storage
 from cashpilot.categorizer import RuleError
@@ -33,6 +33,7 @@ from cashpilot.scenarios import ScenarioError
 from cashpilot.storage import StorageError
 from gui import widgets
 from gui.home_page import HomePage
+from gui.import_page import ImportPage
 from gui.start_page import StartPage
 
 WINDOW_TITLE = "CashPilot"
@@ -62,7 +63,7 @@ PAGES = [
     ("activity", "Activity history", 18, "option 10 (Activity history)"),
     ("settings", "Settings", 19, "option 11 (Settings)"),
 ]
-BUILT_PAGES = {"home": HomePage}
+BUILT_PAGES = {"home": HomePage, "import": ImportPage}
 
 # Buttons on the home screen name what they open; "budget" lives on "How am I doing?".
 ACTION_PAGES = {"budget": "performance"}
@@ -135,6 +136,11 @@ class CashPilotApp:
 
     def ask_choice(self, heading, message, options):
         return widgets.choose(self.root, heading, message, options)
+
+    def ask_open_file(self):
+        """The file picker for a bank CSV. Returns the chosen path, or "" if cancelled."""
+        return filedialog.askopenfilename(parent=self.root, title="Choose your bank's CSV file",
+                                          filetypes=[("CSV files", "*.csv"), ("All files", "*")])
 
     def report_error(self, error_type, error, error_traceback):
         """Show a friendly message for any error after a click (never a crash)."""
