@@ -31,6 +31,14 @@ TABS = [("presets", "Preset scenarios"), ("custom", "Build your own"),
         ("saved", "Saved scenarios")]
 COST_ROWS = 3                      # cost categories that can be changed in a custom scenario
 NO_CATEGORY = "(choose a category)"
+
+# "Build your own": (key, question, example). The examples show which way the
+# signs go, so a drop isn't typed as a rise by mistake.
+CUSTOM_QUESTIONS = [("name", "Short name", "e.g. Slow winter"),
+                    ("revenue_pct", "Change in revenue, %", "-10 = 10% less; 5 = 5% more"),
+                    ("one_time", "One-time cost paid now, $", "e.g. 8000 for a repair"),
+                    ("monthly", "New cost every month, $", "e.g. 1200 for a lease")]
+CATEGORY_HINT = "Choose a category and type the change: 15 means 15% more, -10 means 10% less."
 HELP_TERMS = ["stress_test", "net_cash_flow", "runway", "cash_cushion", "dscr"]
 
 
@@ -172,15 +180,16 @@ class WhatIfPage(tk.Frame):
     # --- Preset scenarios ---------------------------------------------------------------
 
     def build_presets(self, tab):
-        widgets.text(tab, "Choose a scenario to see what it would do.", color=widgets.MUTED,
-                     pady=(0, 8))
+        widgets.text(tab, "Choose a scenario to see what it would do. For the emergency "
+                          "expense, type its amount in the box first (e.g. 10000).",
+                     color=widgets.MUTED, pady=(0, 8))
         grid = tk.Frame(tab, background=widgets.SURFACE)
         grid.pack(fill="x")
         self.emergency_amount = tk.StringVar()
-        for number, (key, label) in enumerate(scenarios.PRESETS.items()):
-            row, column = divmod(number, 2)
+        # One button per line: two columns didn't fit in the smallest window.
+        for row, (key, label) in enumerate(scenarios.PRESETS.items()):
             cell = tk.Frame(grid, background=widgets.SURFACE)
-            cell.grid(row=row, column=column, sticky="w", padx=(0, 16), pady=3)
+            cell.grid(row=row, column=0, sticky="w", pady=3)
             ttk.Button(cell, text=label, width=28,
                        command=lambda key=key: self.run_preset(key)).pack(side="left")
             if key == "emergency":
@@ -214,18 +223,18 @@ class WhatIfPage(tk.Frame):
         self.custom = {key: tk.StringVar(value=default) for key, default in (
             ("name", "My scenario"), ("revenue_pct", "0"), ("one_time", "0"),
             ("monthly", "0"))}
-        questions = [("name", "Short name"), ("revenue_pct", "Change in revenue, %"),
-                     ("one_time", "One-time cost paid now, $"),
-                     ("monthly", "New cost every month, $")]
-        for row, (key, label) in enumerate(questions):
+        for row, (key, label, hint) in enumerate(CUSTOM_QUESTIONS):
             tk.Label(table, text=label, font=widgets.BODY, background=widgets.SURFACE,
                      foreground=widgets.TEXT, anchor="w").grid(row=row, column=0, sticky="w",
                                                                pady=2)
-            ttk.Entry(table, textvariable=self.custom[key], width=18, font=widgets.BODY).grid(
+            ttk.Entry(table, textvariable=self.custom[key], width=14, font=widgets.BODY).grid(
                 row=row, column=1, sticky="w", padx=8, pady=2)
+            tk.Label(table, text=hint, font=widgets.SMALL, background=widgets.SURFACE,
+                     foreground=widgets.MUTED, anchor="w").grid(row=row, column=2, sticky="w")
 
         widgets.text(tab, "Change a cost category by a % (optional):", font=widgets.BOLD,
-                     pady=(10, 2))
+                     pady=(10, 0))
+        widgets.text(tab, CATEGORY_HINT, font=widgets.SMALL, color=widgets.MUTED, pady=(0, 2))
         costs = [category for category, type_name in self.base["types"].items()
                  if type_name in scenarios.COST_TYPES]
         self.cost_labels = {f"{category} (about "

@@ -1674,3 +1674,58 @@ Import page example; **21b** adds the missing "e.g." hints in the other forms.
   the example. Account is optional and left out to keep it simple.
 - **Open for new businesses, closed after that,** so it helps the first time without adding
   reading every month (the Brain Fry idea: don't add to the owner's load).
+
+## 2026-12-08 - Step 21b: Typing examples on setup, "What if...?", and Settings
+
+**What I asked the coding agent to do:** "start step 21b please", the second half of my
+request to show what inputs should look like.
+
+**What was built:**
+- **The agent checked every typing box in the window first.** The ones most likely to go wrong
+  without anyone noticing:
+  - **interest rates:** someone could type 0.075 instead of 7.5, and every number after that
+    would be wrong without any error
+  - **"Change in revenue, %":** nothing said to type -10 for a drop
+  - **the setup boxes**
+  There were more boxes than fit in one step, so this was split again: **21b** covers setup,
+  "What if...?" and Settings; **21c** covers "Can I afford it?" and the Decision lab.
+- **Setup:** "1. Business name" now shows "e.g. Corner Cafe", and the balance's note says
+  "e.g. 12500 or $12,500.00" (the same example as its error message).
+- **"What if...?":**
+  - Build your own: an example after each box ("-10 = 10% less; 5 = 5% more", "e.g. 8000 for
+    a repair", "e.g. 1200 for a lease"), and a line for the cost categories ("15 means 15%
+    more, -10 means 10% less").
+  - The presets' intro says to type the emergency amount first (e.g. 10000).
+- **Settings:**
+  - Business profile: "$, e.g. 12500", "YYYY-MM-DD, e.g. 2026-11-30", "e.g. 65 means 65%".
+  - Add a loan: an example after each box, using the sample coffee shop's real loan
+    ("e.g. 7.5 means 7.5%", "e.g. 1202.28", "e.g. 25").
+- **TESTING.md:** the new test count (482) and the stronger layout check.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **A stronger layout check found two problems from Step 19b.** The agent noticed that a row
+  that's too wide gets cut off at the edge of its box, while each button inside keeps its full
+  size, so the old check couldn't see it. A new check looks for anything sticking out past the
+  edge of a box. At the smallest window size it found:
+  - the right-hand column of the "What if...?" preset buttons was 117 pixels past the edge
+    (partly hidden), so the presets are now one per line
+  - the Settings date hint was 66 pixels past the edge, so it's shorter now, and the
+    explanation moved to a sentence under the boxes
+  It also caught one of this step's own examples: the balance example next to its question
+  didn't fit the narrow setup panel, so it moved into the sentence under the box. The check is
+  now part of the layout test, which covers 29 screens (adding "Build your own").
+- **A first attempt that checked whole boxes gave mostly false alarms** (wrapping text asks
+  for more room than it needs), so the final check looks at the edges instead.
+
+**Decisions made and why:**
+- **Every example is tested by typing it.** The tests type each example (12500, $12,500.00,
+  -10, the 7.5% loan) and check that it's accepted and gives the expected result, so an
+  example can never show something the app rejects.
+- **The examples show which way the numbers go** (minus for less, 7.5 for 7.5%), because a
+  wrong sign or a rate typed as a decimal gives a wrong answer with no error message. Those
+  are the mistakes an owner wouldn't notice.
+- **The loan examples are the sample coffee shop's real loan,** not made-up numbers.
+- **Alerts & assumptions has no new examples,** because every box there already holds its
+  current value, which works as an example.

@@ -3,7 +3,7 @@
 This file is the testing evidence for the INFO SYS 201 capstone. CashPilot was tested in three
 ways:
 
-1. **Automated tests:** 471 `unittest` tests. They check every module, including known-answer
+1. **Automated tests:** 482 `unittest` tests. They check every module, including known-answer
    finance formulas, hand-calculated P&L fixtures, every planted issue in the sample data, and
    every page of the windowed app.
 2. **The three rubric scenarios, run in the windowed app** (`python app.py`, 2026-12-04):
@@ -40,18 +40,20 @@ python -m unittest discover tests
 ```
 
 **Expected:** every test passes, with no errors or failures.
-**Actual (2026-12-04):**
+**Actual (2026-12-08, after Step 21b):**
 
 ```
-Ran 471 tests in 31.936s
+Ran 482 tests in 34.383s
 
 OK
 ```
 
-**Result: Pass.** This run was on a **fresh `git clone` from GitHub**
+**Result: Pass.** Earlier, on 2026-12-04, the same command passed all 471 tests of that time
+(`Ran 471 tests in 31.936s`, OK) on a **fresh `git clone` from GitHub**
 (https://github.com/andrewslo94/cashpilot, at the Step 20a commit), after following the README
 setup steps exactly: a new virtual environment, then `pip install -r requirements.txt`
-(pandas 2.3.3, seaborn 0.13.2, tkinter 8.6).
+(pandas 2.3.3, seaborn 0.13.2, tkinter 8.6). The 11 tests added since then cover the import
+page's example file (Step 21a) and the typing examples (Step 21b).
 
 | Test file | Tests | What it checks |
 |---|---|---|
@@ -60,7 +62,7 @@ setup steps exactly: a new virtual environment, then `pip install -r requirement
 | `test_storage.py` | 17 | Saving and reading files, business folders, the audit log, and damaged-file messages |
 | `test_profile.py` | 32 | Creating, validating, and editing business profiles, loans, and settings, and loading or resetting samples |
 | `test_ui_helpers.py` | 17 | Terminal questions re-ask on bad answers (negative, blank, out of range), `q` cancels, and number/money formatting |
-| `test_importer.py` | 45 | The malformed file's import report; file problems; duplicates; encodings; **bank column names** ("Posting Date", "Memo", Debit/Credit); columns matched by hand; credit-card files; loading samples |
+| `test_importer.py` | 48 | The malformed file's import report; file problems; duplicates; encodings; **bank column names** ("Posting Date", "Memo", Debit/Credit); columns matched by hand; credit-card files; loading samples; **the example file** comes from the sample data and imports cleanly |
 | `test_categorizer.py` | 34 | Word-start keyword rules, custom rules first, grouping uncategorized transactions, **changing any category**, what a new rule would reach, and category totals that match the answer key |
 | `test_statements.py` | 30 | The P&L against a **hand-calculated fixture**; every sample month against the answer key; budget vs actual thresholds; KPIs; a zero-revenue month |
 | `test_forecast.py` | 20 | Burn, runway, cushion, and the 12-month projection against a hand-calculated example; Nimbus's 5.0-month runway |
@@ -72,7 +74,7 @@ setup steps exactly: a new virtual environment, then `pip install -r requirement
 | `test_scenarios.py` | 20 | Every stress test against a hand-calculated baseline; Brightpath losing Lumen; "unavailable" without customer names |
 | `test_charts.py` | 5 | Each chart is a real PNG image, or "nothing to draw" when there's no data |
 | `test_reports.py` | 13 | All 3 reports for all 3 samples have every required part, contain no outside links, escape names safely, and the committed sample reports are complete |
-| `test_gui.py` | 112 | **The windowed app:** every page opens; buttons are clicked and the text on screen is checked (the rubric scenarios' numbers included); problems give friendly messages; unexpected errors are logged; and **nothing is cut off at the smallest window size** on 27 screens |
+| `test_gui.py` | 120 | **The windowed app:** every page opens; buttons are clicked and the text on screen is checked (the rubric scenarios' numbers included); problems give friendly messages; unexpected errors are logged; the typing examples are shown and **typing them works**; and **nothing is cut off at the smallest window size** on 29 screens, including anything pushed past the edge of its box |
 
 ---
 
@@ -192,7 +194,7 @@ business** and `1000`.
 - **Not enough data:** with no complete month of data, every page explains what it needs.
 - **Unexpected errors:** an error after any click shows a short apology and saves the details
   to `businesses/error_log.txt`, without closing the app.
-- **Small windows:** nothing is cut off at the smallest window size (940 × 600) on 27 screens.
+- **Small windows:** nothing is cut off at the smallest window size (940 × 600) on 29 screens.
 - **Damaged sample files:** a damaged sample file leaves nothing half-loaded.
 - **Unusual names:** a business name with `<`, `>`, `&`, or `'` shows safely in a report.
 
@@ -205,7 +207,7 @@ runs (`businesses/error_log.txt` was never created).
 
 | Scenario | Checks | Passed |
 |---|---|---|
-| Automated tests | 471 | 471 |
+| Automated tests | 482 | 482 |
 | 1. Normal use (Riverbend), windowed app | 7 | 7 |
 | 2. Different scenario (Nimbus, Brightpath), windowed app | 7 | 7 |
 | 3. Problem cases, windowed app | 7 | 7 |
@@ -296,7 +298,7 @@ window captures just that window.
 | `w3_05_zero_revenue.png` | How am I doing? for Oct 2026 with margins N/A |
 | `w3_06_decision_bad_numbers.png` | The "-5" or blank cost message in the Quick check |
 | `w3_07_no_customer_names.png` | "That scenario can't run" for Nimbus |
-| `tests_passing.png` | The terminal showing `Ran 471 tests ... OK` |
+| `tests_passing.png` | The terminal showing `Ran 482 tests ... OK` |
 
 Optional, for the presentation: the Monthly check-in, a "What's this?" explanation, and the
 start screen.

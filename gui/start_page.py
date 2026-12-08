@@ -31,6 +31,24 @@ SAMPLE_DESCRIPTIONS = {
                          "client.",
 }
 
+# Examples for the setup questions that need typing. (The balance's example
+# goes in the sentence under its box, which wraps: next to the question it
+# didn't fit in the smallest window.)
+NAME_EXAMPLE = "e.g. Corner Cafe"
+BALANCE_NOTE = ("All your business bank accounts together, in dollars, e.g. 12500 or "
+                "$12,500.00. Transactions dated after today are added to it.")
+
+
+def question(parent, text, example=""):
+    """A numbered setup question in bold, with a short example after it in grey."""
+    line = tk.Frame(parent, background=parent.cget("background"))
+    line.pack(fill="x")
+    tk.Label(line, text=text, font=widgets.BOLD, background=parent.cget("background"),
+             foreground=widgets.TEXT).pack(side="left")
+    if example:
+        tk.Label(line, text=example, font=widgets.SMALL, background=parent.cget("background"),
+                 foreground=widgets.MUTED).pack(side="left", padx=(8, 0))
+
 
 def build_new_profile(name, template_id, balance_text, today, businesses_dir):
     """
@@ -142,11 +160,11 @@ class StartPage(tk.Frame):
         widgets.text(box, "Three questions. Everything else starts with sensible defaults you "
                           "can change later in Settings.", color=widgets.MUTED, pady=(2, 10))
 
-        widgets.text(box, "1. Business name", font=widgets.BOLD)
+        question(box, "1. Business name", NAME_EXAMPLE)
         self.name = tk.StringVar()
         ttk.Entry(box, textvariable=self.name, font=widgets.BODY).pack(fill="x", pady=(2, 10))
 
-        widgets.text(box, "2. Type of business", font=widgets.BOLD)
+        question(box, "2. Type of business")
         self.templates = profile.list_templates()
         self.template_name = tk.StringVar(value=self.templates[0]["name"])
         choice = ttk.Combobox(box, textvariable=self.template_name, state="readonly",
@@ -158,12 +176,10 @@ class StartPage(tk.Frame):
         choice.bind("<<ComboboxSelected>>", lambda event: self.template_note.configure(
             text=self.chosen_template()["description"]))
 
-        widgets.text(box, "3. Today's bank balance", font=widgets.BOLD)
+        question(box, "3. Today's bank balance")
         self.balance = tk.StringVar()
         ttk.Entry(box, textvariable=self.balance, font=widgets.BODY).pack(fill="x", pady=(2, 2))
-        widgets.text(box, "All your business bank accounts together, in dollars. Transactions "
-                          "dated after today are added to it.", font=widgets.SMALL,
-                     color=widgets.MUTED, pady=(0, 12))
+        widgets.text(box, BALANCE_NOTE, font=widgets.SMALL, color=widgets.MUTED, pady=(0, 12))
         ttk.Button(box, text="Create my business", style="Primary.TButton",
                    command=self.create_business).pack(anchor="w")
         return box

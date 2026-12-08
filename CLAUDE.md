@@ -512,7 +512,7 @@ Full accrual accounting and balance sheet; accounts receivable/payable aging and
 | 18 | Phase 5: "What needs my attention?" (flags + reviews), "Share" (reports), activity history | gui |
 | 19 | Phase 6: "Can I afford it?" (simple), Advanced decision lab and funding comparison, "What if…?" (presets + custom), Settings (profile, loans, thresholds) | gui |
 | 20 | Phase 7: monthly check-in checklist; launchers open the windowed app; README, TESTING.md, DEVLOG, memo updates; screenshots | README.md, TESTING.md, launchers |
-| 21 | Input examples (requested 2026-12-08): an example of a good bank file on the Import page, with a "Save an example file" button (21a); "e.g." hints in the forms that lack them (21b) (+ tests) | importer.py, gui |
+| 21 | Input examples (requested 2026-12-08): an example of a good bank file on the Import page, with a "Save an example file" button (21a); "e.g." hints in setup, What if…? and Settings (21b), then Can I afford it? and the Decision lab (21c) (+ tests) | importer.py, gui |
 
 Note: in Step 1, menu items for unbuilt features must clearly say "Not built yet" — no fake buttons or fake output.
 
@@ -617,8 +617,9 @@ Submit as PDF or Word.
   - Step 20 is split (file limit): **20a** = the Monthly check-in (logic + page); **20b** = the launchers start the windowed app, README, TESTING.md, the memo's trade-off paragraph, and the new screenshot list.
   - **Step 20a — Monthly check-in:** done 2026-12-04. 471 tests pass. Files: `cashpilot/insights.py`, `tests/test_insights.py`, `gui/check_in_page.py` (new), `app.py`, `tests/test_gui.py`. Every page in the window is now built, so the "Not built yet" placeholder code was removed from `app.py`.
   - **Step 20b — Launchers, README, TESTING.md, memo:** built 2026-12-04, committed and pushed 2026-12-07. Files: `Start CashPilot.command`, `Start CashPilot.bat`, `README.md`, `TESTING.md`, `submission/SUBMISSION_DRAFT.md` (not in git). The three rubric scenarios were re-run in the window (all 21 checks pass), and a fresh `git clone` from GitHub passed all 471 tests after the README setup. **What's left for me:** take the 22 screenshots (TESTING.md §7) and uncomment README's image lines; fill in the DEVLOG "What I checked" lines; insert the screenshots in the submission draft and export it; decide whether `submission/` goes in the repo; the presentation with AJ.
-- **Input examples (Step 21), requested 2026-12-08:** after trying the app as a new user, I asked for examples in the app of what imported transactions and other inputs should look like. Split (file limit): **21a** = the Import page example; **21b** = the missing "e.g." hints in the other forms (and the TESTING.md test count).
-  - **Step 21a — Example bank file on the Import page:** built 2026-12-08, waiting for my test confirmation. 479 tests pass. Files: `cashpilot/importer.py`, `tests/test_importer.py`, `gui/import_page.py`, `tests/test_gui.py`, `README.md`.
+- **Input examples (Step 21), requested 2026-12-08:** after trying the app as a new user, I asked for examples in the app of what imported transactions and other inputs should look like. Split (file limit): **21a** = the Import page example; **21b** = "e.g." hints in setup, What if…? and Settings (and the TESTING.md test count); **21c** = hints in Can I afford it? and the Decision lab (and README's test count).
+  - **Step 21a — Example bank file on the Import page:** built 2026-12-08. 479 tests pass. Files: `cashpilot/importer.py`, `tests/test_importer.py`, `gui/import_page.py`, `tests/test_gui.py`, `README.md`.
+  - **Step 21b — Typing examples on setup, What if…? and Settings:** built 2026-12-08, waiting for my test confirmation. 482 tests pass. Files: `gui/start_page.py`, `gui/what_if_page.py`, `gui/settings_page.py`, `tests/test_gui.py`, `TESTING.md`. README still says 479 tests (updated in 21c).
   - Still open from 2026-12-07: the Mac launcher is blocked by Gatekeeper on a downloaded copy (macOS 15+ no longer allows right-click → Open; it needs System Settings → Privacy & Security → Open Anyway). README's tip should be corrected once I confirm what works; a plain-English launcher setup message was also proposed.
 - **Rubric checklist (§14.6) status:**
   - **Done:** purpose & user shown in the app and README; ≥3 connected actions; uses data; lasting output; ≥2 rules; foreseeable problems handled; tests plus TESTING.md (screenshots still to add); only stdlib + pandas + seaborn; sample data and sample reports included; disclaimer and assumptions shown.
@@ -1101,3 +1102,17 @@ Submit as PDF or Word.
       - open (with "Hide example") when the business has no transactions; closed ("Show example") once it has some; it closes itself when a file is chosen, so the column matching is in view
       - if the sample file is missing, the panel says "The example couldn't be shown: … See the README's section on bank files." instead of the example
     - **The layout test** covers 28 screens, adding the import page of a new business, and fails if the example table is wider than the page.
+46. **Typing examples (Step 21b):**
+    - **Why:** the examples go where a wrong entry would silently give a wrong answer: a rate typed as a decimal (0.075 for 7.5%) or a drop typed without its minus sign.
+    - **Setup** (`start_page.py`): `question(parent, text, example="")` shows a bold question with a grey example; "1. Business name" gets `NAME_EXAMPLE` ("e.g. Corner Cafe"). The balance's example is in `BALANCE_NOTE` under its box ("e.g. 12500 or $12,500.00", the same as its error message), because next to the question it didn't fit the narrow setup panel.
+    - **"What if…?"** (`what_if_page.py`):
+      - `CUSTOM_QUESTIONS` (key, question, example) gives Build your own an example column ("-10 = 10% less; 5 = 5% more", "e.g. 8000 for a repair", "e.g. 1200 for a lease", "e.g. Slow winter"); its boxes are now 14 wide
+      - `CATEGORY_HINT` sits under "Change a cost category by a %"
+      - the presets' intro says to type the emergency amount first (e.g. 10000)
+      - **the presets are one per line**, because the old two-column grid was 117 px past its box's edge at 940×600 (from Step 19b; found by the new check below)
+    - **Settings** (`settings_page.py`):
+      - Profile hints: "$, e.g. 12500", "YYYY-MM-DD, e.g. 2026-11-30", "e.g. 65 means 65%", "e.g. 8 means 8%". The old date hint was 66 px past the edge; its explanation is now a sentence under the boxes ("The opening cash balance is what was in the bank on the opening cash date. Transactions after that date are added to it.").
+      - `LOAN_QUESTIONS` (key, question, example) uses the sample coffee shop's loan: "e.g. Equipment loan", "e.g. 27746.25", "e.g. 7.5 means 7.5%", "e.g. 1202.28", "e.g. 25". The loan name's label is now just "Loan name", and its boxes are 18 wide.
+      - Alerts & assumptions gets no examples, because each box already shows its current value.
+    - **Tests:** every example is typed into the app and must be accepted, with the expected result (e.g. -10 → "Revenue -10%: -$…"; the 7.5% loan saves as 7.5).
+    - **The layout test** (`measure_layout`'s `cut_off`) also reports anything past the right edge of a box it's in (`past_an_edge`: Labels, Buttons, Checkbuttons, Radiobuttons, Entries, Comboboxes; it stops at a scroll area's canvas). A first attempt that compared whole boxes' requested widths gave false alarms (wrapping text asks for more than it needs). It covers 29 screens, adding "what if: build your own".

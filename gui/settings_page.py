@@ -26,6 +26,14 @@ from gui.decision_lab import read_number
 TABS = [("profile", "Business profile"), ("alerts", "Alerts & assumptions"),
         ("loans", "Loans"), ("budget", "Budget")]
 
+# "Add a loan": (key, question, example). The examples are the sample coffee
+# shop's loan. The rate's example matters most: 7.5, not 0.075.
+LOAN_QUESTIONS = [("name", "Loan name", "e.g. Equipment loan"),
+                  ("balance", "Balance left, $", "e.g. 27746.25"),
+                  ("rate", "Interest rate, % a year", "e.g. 7.5 means 7.5%"),
+                  ("payment", "Monthly payment, $", "e.g. 1202.28"),
+                  ("months", "Months left to pay", "e.g. 25")]
+
 
 def loan_text(loan):
     """A loan in one line, e.g. "Equipment loan: $18,400 at 7.0%, $567.89/month, 34 months left"."""
@@ -91,9 +99,10 @@ class SettingsPage(tk.Frame):
                 value=f"{current['target_gross_margin_pct']:g}"),
             "target_net_margin_pct": tk.StringVar(value=f"{current['target_net_margin_pct']:g}"),
         }
-        hints = {"opening_cash": "$",
-                 "opening_cash_date": "YYYY-MM-DD; transactions after it are added",
-                 "target_gross_margin_pct": "%", "target_net_margin_pct": "%"}
+        hints = {"opening_cash": "$, e.g. 12500",
+                 "opening_cash_date": "YYYY-MM-DD, e.g. 2026-11-30",
+                 "target_gross_margin_pct": "e.g. 65 means 65%",
+                 "target_net_margin_pct": "e.g. 8 means 8%"}
         for row, (key, label) in enumerate(profile.EDITABLE_FIELDS.items()):
             tk.Label(table, text=label, font=widgets.BODY, background=widgets.SURFACE,
                      foreground=widgets.TEXT, anchor="w").grid(row=row, column=0, sticky="w",
@@ -103,10 +112,13 @@ class SettingsPage(tk.Frame):
             tk.Label(table, text=hints.get(key, ""), font=widgets.SMALL,
                      background=widgets.SURFACE, foreground=widgets.MUTED, anchor="w").grid(
                 row=row, column=2, sticky="w")
+        widgets.text(tab, "The opening cash balance is what was in the bank on the opening "
+                          "cash date. Transactions after that date are added to it.",
+                     font=widgets.SMALL, color=widgets.MUTED, pady=(8, 0))
         template = self.data["template"]["name"]
         widgets.text(tab, f"Type of business: {template}. It can't be changed, because your "
                           "categories and rules come from it.", font=widgets.SMALL,
-                     color=widgets.MUTED, pady=(8, 0))
+                     color=widgets.MUTED, pady=(4, 0))
         ttk.Button(tab, text="Save changes", style="Primary.TButton",
                    command=self.save_profile).pack(anchor="w", pady=(10, 0))
 
@@ -223,16 +235,14 @@ class SettingsPage(tk.Frame):
         table.pack(fill="x")
         self.loan_boxes = {key: tk.StringVar() for key in
                            ("name", "balance", "rate", "payment", "months")}
-        for row, (key, label) in enumerate((("name", "Loan name (e.g. Equipment loan)"),
-                                            ("balance", "Balance left, $"),
-                                            ("rate", "Interest rate, % a year"),
-                                            ("payment", "Monthly payment, $"),
-                                            ("months", "Months left to pay"))):
+        for row, (key, label, hint) in enumerate(LOAN_QUESTIONS):
             tk.Label(table, text=label, font=widgets.BODY, background=widgets.SURFACE,
                      foreground=widgets.TEXT, anchor="w").grid(row=row, column=0, sticky="w",
                                                                pady=2)
-            ttk.Entry(table, textvariable=self.loan_boxes[key], width=24,
+            ttk.Entry(table, textvariable=self.loan_boxes[key], width=18,
                       font=widgets.BODY).grid(row=row, column=1, sticky="w", padx=8, pady=2)
+            tk.Label(table, text=hint, font=widgets.SMALL, background=widgets.SURFACE,
+                     foreground=widgets.MUTED, anchor="w").grid(row=row, column=2, sticky="w")
         self.loan_variable = tk.BooleanVar(value=False)
         ttk.Checkbutton(tab, style="Panel.TCheckbutton", variable=self.loan_variable,
                         text="The interest rate can change (variable rate)").pack(anchor="w",

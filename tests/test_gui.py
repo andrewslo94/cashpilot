@@ -109,6 +109,17 @@ class TestStartScreen(WindowTest):
             self.assertEqual(len(buttons(self.root, sample)), 1)
         self.assertTrue(any(text.startswith("No businesses saved yet.") for text in shown))
 
+    def test_setup_examples(self):
+        shown = self.shown()
+        for text in ("1. Business name", start_page.NAME_EXAMPLE, "3. Today's bank balance",
+                     start_page.BALANCE_NOTE):
+            self.assertIn(text, shown)
+        # Both ways of typing the balance in the example are accepted.
+        for typed in ("12500", "$12,500.00"):
+            new = start_page.build_new_profile("Corner Cafe", "coffee_shop", typed,
+                                               date(2026, 12, 8), self.businesses)
+            self.assertEqual(new["opening_cash"], 12500.0)
+
     def test_disclaimer_matches_the_reports(self):
         from cashpilot import reports      # imported here: the chart libraries load slowly
         self.assertEqual(app.DISCLAIMER, reports.DISCLAIMER)
@@ -1429,6 +1440,33 @@ class TestWhatIfPage(WindowTest):
         self.assertTrue(any(text.startswith("- Cloud Hosting +20%") for text in shown))
         self.assertIn("- New cost of $1,000 every month.", shown)
 
+    def test_examples_and_one_preset_per_line(self):
+        page = self.open("Riverbend Coffee Co.")
+        shown = self.shown()
+        self.assertTrue(any("type its amount in the box first (e.g. 10000)" in text
+                            for text in shown))
+        cells = [buttons(self.root, label)[0].master for label in scenarios.PRESETS.values()]
+        self.assertEqual([cell.grid_info()["column"] for cell in cells], [0] * len(cells))
+        for _key, label, hint in what_if_page.CUSTOM_QUESTIONS:
+            self.assertIn(label, shown)
+            self.assertIn(hint, shown)
+        self.assertIn(what_if_page.CATEGORY_HINT, shown)
+        # Typing the examples works, and -10 means less revenue.
+        page.notebook.select(1)
+        for key, value in (("name", "Slow winter"), ("revenue_pct", "-10"),
+                           ("one_time", "8000"), ("monthly", "1200")):
+            page.custom[key].set(value)
+        rent = next(label for label in page.cost_labels if label.startswith("Rent"))
+        page.cost_rows[0][0].set(rent)
+        page.cost_rows[0][1].set("15")
+        self.click("Run my scenario")
+        self.assertEqual(self.errors, [])
+        shown = self.shown()
+        self.assertTrue(any(text.startswith("- Revenue -10%: -$") for text in shown))
+        self.assertTrue(any(text.startswith("- Rent +15%: $") for text in shown))
+        self.assertIn("- One-time cost of $8,000 paid now.", shown)
+        self.assertIn("- New cost of $1,200 every month.", shown)
+
     def test_build_your_own_problems(self):
         page = self.open("Nimbus Labs")
         page.cost_rows[0][1].set("20")                    # a % without a category
@@ -1545,6 +1583,24 @@ class TestSettingsPage(WindowTest):
         self.assertEqual(len(self.saved_profile()["loans"]), before)
         self.assertIn('Removed the loan "Van loan".', self.shown())
 
+    def test_examples_for_the_profile_and_loans(self):
+        shown = self.shown()
+        for text in ("$, e.g. 12500", "YYYY-MM-DD, e.g. 2026-11-30", "e.g. 65 means 65%",
+                     "e.g. 8 means 8%"):
+            self.assertIn(text, shown)
+        for _key, label, hint in settings_page.LOAN_QUESTIONS:
+            self.assertIn(label, shown)
+            self.assertIn(hint, shown)
+        # Typing the examples (the sample coffee shop's loan) saves that loan.
+        page = self.page()
+        for key, value in (("name", "Equipment loan"), ("balance", "27746.25"), ("rate", "7.5"),
+                           ("payment", "1202.28"), ("months", "25")):
+            page.loan_boxes[key].set(value)
+        self.click("Add loan")
+        loan = self.saved_profile()["loans"][-1]
+        self.assertEqual((loan["balance"], loan["annual_rate_pct"], loan["monthly_payment"],
+                          loan["remaining_months"]), (27746.25, 7.5, 1202.28, 25))
+
     def test_a_loan_with_problems(self):
         page = self.page()
         page.loan_boxes["name"].set("Bad loan")
@@ -1641,11 +1697,34 @@ def measure_layout(businesses_dir):
     def cut_off():
         for _ in range(3):
             root.update()
-        return [item.cget("text") or "(a chart)" for item in all_widgets(root)
-                if isinstance(item, (tk.Label, ttk.Button, ttk.Checkbutton, ttk.Radiobutton))
-                and item.winfo_ismapped() and (item.cget("text") or item.cget("image"))
-                and (item.winfo_reqwidth() > item.winfo_width() + 2
-                     or item.winfo_reqheight() > item.winfo_height() + 2)]
+        squeezed = [item.cget("text") or "(a chart)" for item in all_widgets(root)
+                    if isinstance(item, (tk.Label, ttk.Button, ttk.Checkbutton, ttk.Radiobutton))
+                    and item.winfo_ismapped() and (item.cget("text") or item.cget("image"))
+                    and (item.winfo_reqwidth() > item.winfo_width() + 2
+                         or item.winfo_reqheight() > item.winfo_height() + 2)]
+        return squeezed + past_an_edge()
+
+    def past_an_edge():
+        """
+        Anything that sticks out past the right edge of a box it's in. A row
+        that's too wide is cut off at its box's edge, while each widget keeps
+        its full size, so the check above can't see it.
+        """
+        found = []
+        for item in all_widgets(root):
+            if not (isinstance(item, (tk.Label, ttk.Button, ttk.Checkbutton, ttk.Radiobutton,
+                                      ttk.Entry, ttk.Combobox)) and item.winfo_ismapped()):
+                continue
+            right = item.winfo_rootx() + item.winfo_width()
+            box = item.master
+            while box is not root and not isinstance(box, tk.Canvas):
+                if right > box.winfo_rootx() + box.winfo_width() + 2:
+                    found.append("(past the edge) " + (str(item.cget("text")) if isinstance(
+                        item, (tk.Label, ttk.Button, ttk.Checkbutton, ttk.Radiobutton))
+                        else type(item).__name__))
+                    break
+                box = box.master
+        return found
 
     results = {"start screen": cut_off()}
     for slug in profile.SAMPLE_SLUGS:
@@ -1726,6 +1805,8 @@ def measure_layout(businesses_dir):
     window.show_page("what_if")
     window.content.winfo_children()[0].run_preset("top_customer")
     results["what if: a preset's result"] = cut_off()
+    window.content.winfo_children()[0].notebook.select(1)
+    results["what if: build your own"] = cut_off()
     window.show_page("settings")
     page = window.content.winfo_children()[0]
     for number in range(len(settings_page.TABS)):
@@ -1754,7 +1835,7 @@ class TestLayout(unittest.TestCase):
                 self.fail("The layout check didn't finish within 2 minutes.")
         self.assertEqual(finished.returncode, 0, finished.stderr)
         results = json.loads(finished.stdout.strip().splitlines()[-1])
-        self.assertEqual(len(results), 28)
+        self.assertEqual(len(results), 29)
         for screen, cut in results.items():
             self.assertEqual(cut, [], screen)
 
