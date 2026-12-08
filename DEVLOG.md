@@ -1571,3 +1571,57 @@ Monthly check-in (usability fix #8, the last page); 20b is the launchers and the
 - **Sample data is never "out of date",** because it can't be updated.
 - **The placeholder code was removed** now that every page exists, so there's no code that
   can never run. A new test opens every page instead.
+
+## 2026-12-04 - Step 20b: Launchers, README, TESTING.md, and the memo for the windowed app
+
+**What I asked the coding agent to do:** Finish Step 20: make the double-click launchers start
+the windowed app, and update the documents for it.
+
+**What was built:**
+- **The launchers** (`Start CashPilot.command`, `Start CashPilot.bat`) start the windowed app.
+  First they check that this Python can open windows (tkinter), and if not, they explain how to
+  fix it or how to use the terminal version.
+- **README.md:** the windowed app comes first:
+  - setup with `python app.py`
+  - "Try it in 2 minutes" with clicks instead of menu numbers
+  - the import page and the bank column names it recognizes
+  - 471 tests, the `gui/` folder in the project structure, and updated limitations
+- **TESTING.md:** the three rubric scenarios were run again in the window, with every actual
+  result quoted. The terminal results from Dec 3 are kept as their own section. There's a new
+  list of 22 window screenshots to take.
+- **The submission draft** (not in git):
+  - The memo's trade-off now describes building the window after my professor's feedback.
+  - The numbers are updated, and it's still under 800 words.
+  - The AI Use Memo includes my requests and decisions about the window, and the problems we
+    hit.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **All 21 scenario checks passed in the window,** with the same numbers as the answer key and
+  the terminal run (e.g. Riverbend November revenue $41,138, -29.9%; Nimbus 5.0-month runway;
+  the $250,000 loan at $5,190 a month; Brightpath losing Lumen → -$19,277 a month). No
+  unexpected error happened (the error log was never created).
+- **The agent's own script mistake.** While collecting results, its script read the P&L row for
+  Repairs & Maintenance instead of the budget row (the name is on both tabs). It noticed the
+  numbers didn't fit and re-read the budget row: $250 budget, $3,480 actual, +1292.0%.
+- **A fresh clone from GitHub** passed all 471 tests after following the README setup exactly
+  (a new virtual environment and `pip install -r requirements.txt`).
+- **The launcher test touched my .venv.** The Mac launcher was tested on a copy that shared my
+  `.venv`, so its first-run setup left its small "installed" marker file there. That's harmless
+  (`.venv` isn't in git) and just means my launcher starts straight away.
+- **The memo went over 800 words** after the new trade-off paragraph. Wording was tightened
+  elsewhere (nothing required was removed) to 795.
+- **A test run that looked slow, but wasn't.** One full run took 27 minutes by the clock, but
+  unittest itself reported "Ran 471 tests in 32s … OK". The agent checked step by step
+  (startup, imports, the window tests alone were all normal) and found the cause in the Mac's
+  power log: the laptop kept going to sleep during the run, which pauses programs. Every run
+  passed, and unittest's own timer, which ignores sleep, always showed about 31 seconds.
+
+**Decisions made and why:**
+- **The window is now the main way in,** with the terminal version kept for people who prefer
+  typing. The README and launchers say so.
+- **The rubric scenarios were re-run in the window, not just copied,** so the evidence matches
+  what the professor will actually use. The terminal results stay as extra evidence.
+- **The screenshots are now of the window,** because that's what the professor and an owner
+  will see. Terminal screenshots aren't needed; their results are quoted instead.

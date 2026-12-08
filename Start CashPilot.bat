@@ -6,7 +6,9 @@ rem   1. Goes to the CashPilot folder (the folder this file is in).
 rem   2. The first time only: creates the virtual environment (.venv) and installs
 rem      pandas and seaborn from requirements.txt. This needs internet once and
 rem      takes about a minute.
-rem   3. Starts CashPilot (python main.py) in this window.
+rem   3. Starts CashPilot's window (python app.py). This black window stays open
+rem      behind it while CashPilot runs; close it after CashPilot closes.
+rem      (The terminal version is still there: python main.py.)
 rem
 rem If Windows shows "Windows protected your PC", click More info, then Run anyway.
 
@@ -34,7 +36,18 @@ if not exist ".venv\.cashpilot-installed" (
     exit /b 1
 )
 
-".venv\Scripts\python.exe" main.py
+rem The window needs tkinter, which comes with Python from python.org.
+".venv\Scripts\python.exe" -c "import tkinter" >nul 2>&1
+if errorlevel 1 (
+    echo This Python can't open windows: it doesn't include tkinter.
+    echo Reinstall Python from https://www.python.org with "tcl/tk and IDLE" ticked,
+    echo delete the .venv folder, and double-click this file again.
+    pause
+    exit /b 1
+)
+
+echo Starting CashPilot... (its window may open behind this one)
+".venv\Scripts\python.exe" app.py
 echo.
 echo CashPilot has closed. You can close this window.
 pause

@@ -6,7 +6,9 @@
 #   2. The first time only: creates the virtual environment (.venv) and installs
 #      pandas and seaborn from requirements.txt. This needs internet once and
 #      takes about a minute.
-#   3. Starts CashPilot (python main.py) in this Terminal window.
+#   3. Starts CashPilot's window (python app.py). This Terminal window stays
+#      open behind it while CashPilot runs; close it after CashPilot closes.
+#      (The terminal version is still there: python main.py.)
 #
 # If macOS won't open it: right-click the file, choose Open, then Open again
 # (or allow it in System Settings > Privacy & Security > Open Anyway).
@@ -36,6 +38,16 @@ if [ ! -f ".venv/.cashpilot-installed" ]; then
     echo "Setup finished."
 fi
 
-.venv/bin/python main.py
+# The window needs tkinter, which comes with Python from python.org. (Some other
+# Python installs, like Homebrew's, leave it out.)
+if ! .venv/bin/python -c "import tkinter" > /dev/null 2>&1; then
+    echo "This Python can't open windows (it doesn't include tkinter)."
+    echo "Install Python 3.10 or newer from https://www.python.org, delete the .venv folder,"
+    echo "and double-click this file again. Or use the terminal version: .venv/bin/python main.py"
+    exit 1
+fi
+
+echo "Starting CashPilot... (its window may open behind this one)"
+.venv/bin/python app.py
 echo
 echo "CashPilot has closed. You can close this window."

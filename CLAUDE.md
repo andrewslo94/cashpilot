@@ -599,7 +599,7 @@ Submit as PDF or Word.
   2. ~~create the GitHub repo and push~~ done (check that it's **public** by opening the link in a private browser window)
   3. ~~replace `YOUR-USERNAME` in README's clone command~~ done: the repo is https://github.com/andrewslo94/cashpilot
   4. clone from GitHub into a new folder and follow the README exactly (rubric §14.3)
-  5. take the 21 screenshots listed in TESTING.md §6, put them in `screenshots/`, and uncomment the image lines in README's Screenshots section
+  5. take the 22 screenshots listed in TESTING.md §7 (windowed app; these replace the old terminal list), put them in `screenshots/`, and uncomment the image lines in README's Screenshots section
   6. fill in the DEVLOG "What I checked, tested, or changed myself" lines
 - **Step 13 — Submission drafts:** drafted 2026-12-03 in `submission/SUBMISSION_DRAFT.md`, with all five §14.4 items: the project link, the Strategic Impact Memo (about 775 words), the evidence of testing, the AI Use Memo, and the contribution note. Every **[BRACKETED]** item is for me to fill in: names, a specific Brain Fry idea, what I checked myself, and my reflection. **Still to decide:** whether `submission/` goes in the public repo.
 - **Double-click launchers (requested extra):** built 2026-12-03, waiting for my test confirmation. Files: `Start CashPilot.command` (Mac, executable) and `Start CashPilot.bat` (Windows, CRLF), plus a README section. The Mac one was tested from a fresh copy (first run sets up, second run starts straight away). The Windows one couldn't be run on a Mac, so it's untested.
@@ -614,10 +614,11 @@ Submit as PDF or Word.
   - **Step 19a — "Can I afford it?" (quick check + Advanced Decision lab + saved decisions):** done 2026-12-04. 443 tests pass. Files: `gui/afford_page.py`, `gui/decision_lab.py` (both new), `app.py`, `gui/widgets.py`, `tests/test_gui.py`, plus small fixes to `gui/cash_page.py`, `gui/performance_page.py` (cancel a waiting chart when the page closes) and `gui/transactions_page.py` (a shorter checkbox label), found by stronger checks.
   - **Step 19b — "What if…?" and Settings:** done 2026-12-04. 460 tests pass. Files: `gui/what_if_page.py`, `gui/settings_page.py` (both new), `app.py`, `tests/test_gui.py`. **Feature parity reached:** all 8 core features work in the windowed app; only the Monthly check-in (Step 20) is still "Not built yet".
   - Step 20 is split (file limit): **20a** = the Monthly check-in (logic + page); **20b** = the launchers start the windowed app, README, TESTING.md, the memo's trade-off paragraph, and the new screenshot list.
-  - **Step 20a — Monthly check-in:** built 2026-12-04, waiting for my test confirmation. 471 tests pass. Files: `cashpilot/insights.py`, `tests/test_insights.py`, `gui/check_in_page.py` (new), `app.py`, `tests/test_gui.py`. Every page in the window is now built, so the "Not built yet" placeholder code was removed from `app.py`.
+  - **Step 20a — Monthly check-in:** done 2026-12-04. 471 tests pass. Files: `cashpilot/insights.py`, `tests/test_insights.py`, `gui/check_in_page.py` (new), `app.py`, `tests/test_gui.py`. Every page in the window is now built, so the "Not built yet" placeholder code was removed from `app.py`.
+  - **Step 20b — Launchers, README, TESTING.md, memo:** built 2026-12-04, waiting for my test confirmation. Files: `Start CashPilot.command`, `Start CashPilot.bat`, `README.md`, `TESTING.md`, `submission/SUBMISSION_DRAFT.md` (not in git). The three rubric scenarios were re-run in the window (all 21 checks pass), and a fresh `git clone` from GitHub passed all 471 tests after the README setup. **What's left for me:** commit and push 20b; take the 22 screenshots (TESTING.md §7) and uncomment README's image lines; fill in the DEVLOG "What I checked" lines; insert the screenshots in the submission draft and export it; decide whether `submission/` goes in the repo; the presentation with AJ.
 - **Rubric checklist (§14.6) status:**
   - **Done:** purpose & user shown in the app and README; ≥3 connected actions; uses data; lasting output; ≥2 rules; foreseeable problems handled; tests plus TESTING.md (screenshots still to add); only stdlib + pandas + seaborn; sample data and sample reports included; disclaimer and assumptions shown.
-  - **Still open:** the public GitHub repo with the fresh-clone check from GitHub (items 2–4 above), and DEVLOG completeness (item 6 above).
+  - **Still open:** screenshots (TESTING.md §7) and DEVLOG completeness (item 6 above). The public repo is up (https://github.com/andrewslo94/cashpilot), and a fresh clone from GitHub passed all 471 tests on 2026-12-04 (I should still try it myself once, as the rubric suggests).
 - Deadline: within 2 weeks of 2026-12-01 (on or before ~2026-12-15); exact date TBD.
 - Team: group of 2. I write all the code with the coding agent; my partner builds the presentation from my progress updates. A contribution note is required (§14.4 #5).
 - Git: I run all git commands myself; the agent only suggests the exact commit command.
@@ -1061,3 +1062,29 @@ Submit as PDF or Word.
       - one panel per step: a badge (DONE / TO DO / LOOK / OPTIONAL / LATER), "N. title", the detail, and a button to its page (`STEP_BUTTONS`, via `app.go_to`, so "See the budget" opens the Budget tab)
       - An unreadable activity history just means "made a report" can't be ticked.
     - **`app.PAGES`** is now (key, menu label, page class), with `PAGE_CLASSES` built from it. `BUILT_PAGES` and `show_not_built` were removed. The test "every page opens" clicks every menu item for a sample and checks its page appears with no error.
+44. **Launchers and documents for the windowed app (Step 20b).** This overrides §11.4's `python main.py` as the main run command; `python app.py` is now the main one.
+    - **Launchers:**
+      - Both start `app.py` instead of `main.py`. First they check `import tkinter` with the `.venv` Python. If it's missing, they explain: install Python from python.org (Windows: with "tcl/tk and IDLE"), delete `.venv`, and try again; or use `main.py`.
+      - They print "Starting CashPilot... (its window may open behind this one)", and the console window stays open while CashPilot runs.
+      - `.command` stays mode 100755 and `.bat` stays CRLF.
+      - The Mac launcher was tested on a copy (with a stand-in `app.py`): setup, the tkinter check, and the start all work. The Windows one is still untested.
+    - **README:**
+      - leads with the windowed app (pages named after questions); the Features table has a "Where in the window" column; "Also included" lists Home, "What's this?", Monthly check-in, Activity history, and the terminal version
+      - Requirements mention tkinter (python.org includes it; Homebrew's Python may not) and the smallest screen size, 940 × 600
+      - Setup step 4 is `python app.py` (with `python main.py` for the terminal); the double-click section explains the console window
+      - "Try it in 2 minutes" uses the window (Riverbend Home → How am I doing? → What needs my attention? (open the duplicate SYSCO flag) → Share; Nimbus cash and raise money; Brightpath What if; Monthly check-in)
+      - The CSV section covers the import page, the recognized column names, Debit/Credit, columns matched by hand, the credit-card tick box, and the limit (no extra lines above the column names)
+      - tests (471, about 35 s, window tests skipped without a screen), the project structure with `gui/` and `glossary.py`, and updated limitations (any category can be changed, no custom categories, the type of business is fixed, Python must be installed)
+      - Screenshot names `w1_…`
+    - **TESTING.md:**
+      - §1: the automated tests (471; the run on a fresh GitHub clone, 31.9 s) with an updated per-file table
+      - §2–4: the rubric scenarios run in the window on 2026-12-04 by a script that does the same clicks as the steps (7 + 7 + 7 checks; the problem cases now include bad setup answers, a .txt file, and columns matched by hand)
+      - §5: the summary
+      - §6: the terminal version's results from 2026-12-03, quoted (no screenshots needed)
+      - §7: 22 window screenshots (`w1_01_home.png` … `w3_07_no_customer_names.png`, `tests_passing.png`) and how to capture just the window on a Mac
+    - **Submission draft** (`submission/`, not in git):
+      - the memo's trade-off paragraph is now about building the window after the professor's feedback, with the cost that Python is still needed
+      - 471 tests, "pages", and both versions tested
+      - the memo is 795 words by a plain word count
+      - the testing table now covers the window
+      - the AI Use Memo gets the dates (Dec 1–4), 29 steps, the window requests (quoted), my decisions, and the problems from Steps 14–20
