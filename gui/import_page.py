@@ -1,6 +1,11 @@
 """
 The "Import a bank file" page, in three steps, so nothing is saved until
 the owner has looked:
+  0. "What your file should look like": an example file shown as a
+     spreadsheet would show it (the first rows of the sample coffee shop's
+     file), the few rules a file must follow, and a button that saves the
+     example as a CSV file. It's open when the business has no transactions
+     yet, and closed (one click to open) once it has some.
   1. Choose the CSV file (a normal file picker, no typing paths).
   2. Match your columns: CashPilot guesses which column holds the date,
      description, and amount from their names. The owner checks each guess
@@ -15,10 +20,11 @@ terminal version uses); this page only shows it.
 
 import tkinter as tk
 from pathlib import Path
-from tkinter import ttk
+from tkinter import filedialog, ttk
 
 from cashpilot import categorizer, importer, storage
 from cashpilot import ui_helpers as ui
+from cashpilot.importer import ImportFileError
 from gui import widgets
 
 NOT_USED = "(not in this file)"
@@ -29,6 +35,48 @@ INTRO = ("Download your transactions from your bank's website as a CSV file (loo
          "\"Export\" or \"Download\" and choose CSV). CashPilot checks every row and shows you "
          "what it found before saving anything. Importing the same file twice never counts a "
          "transaction twice.")
+
+# "What your file should look like": the words around the example file.
+EXAMPLE_HEADING = "What your file should look like"
+EXAMPLE_INTRO = ("A CSV file with one row for each transaction and the column names in row 1. "
+                 "These are the first rows of the sample coffee shop's file (SIMULATED data), "
+                 "as Excel or Numbers would show them:")
+EXAMPLE_RULES = [
+    "Every row needs a date, a description, and an amount. The customer or vendor's name "
+    "(counterparty) is optional.",
+    "Money in is a positive number, like 1540.65. Money out has a minus sign, like -4800.00. "
+    "A file with separate Money in and Money out columns (or Credit and Debit) works too.",
+    "Dates like 2026-11-03 or 11/03/2026. Amounts may include $ and commas, like $1,540.65.",
+    "Your bank's column names don't have to match these. CashPilot recognizes common names, "
+    "like \"Transaction Date\" or \"Memo\", and in the next step you can match any column "
+    "yourself.",
+]
+EXAMPLE_SAVE_NOTE = ("Saves these rows as a CSV file. Open it in Excel or Numbers to see the "
+                     "layout, or replace the rows with your own transactions and import it.")
+EXAMPLE_FILE_NAME = "CashPilot example.csv"
+HEADER_FILL = "#F3F4F6"      # the grey of a spreadsheet's column names and row numbers
+
+
+def file_table(parent, header, rows):
+    """
+    A small file shown as a spreadsheet shows it: row numbers down the left,
+    the column names in row 1, and a thin line around every cell. Amounts are
+    right-aligned, like numbers in a spreadsheet.
+    """
+    table = tk.Frame(parent, background=widgets.BORDER)    # the lines between cells
+    for row, cells in enumerate([header] + rows):
+        top = 1 if row == 0 else 0
+        tk.Label(table, text=str(row + 1), font=widgets.SMALL, foreground=widgets.MUTED,
+                 background=HEADER_FILL, padx=6).grid(row=row, column=0, sticky="nsew",
+                                                      padx=1, pady=(top, 1))
+        for column, cell in enumerate(cells, start=1):
+            is_number = row > 0 and header[column - 1] == "amount"
+            tk.Label(table, text=cell, font=widgets.SMALL_BOLD if row == 0 else widgets.SMALL,
+                     foreground=widgets.TEXT,
+                     background=HEADER_FILL if row == 0 else widgets.SURFACE,
+                     anchor="e" if is_number else "w", padx=6).grid(
+                row=row, column=column, sticky="nsew", padx=(0, 1), pady=(top, 1))
+    return table
 
 
 def column_labels(header):
@@ -97,8 +145,89 @@ class ImportPage(tk.Frame):
         widgets.text(content, INTRO, color=widgets.MUTED, pady=(4, 12))
         ttk.Button(content, text="Choose a CSV file...", style="Primary.TButton",
                    command=self.choose_file).pack(anchor="w")
+        self.build_example(content, show=not data["transactions"])
         self.steps = tk.Frame(content, background=widgets.BACKGROUND)
         self.steps.pack(fill="x", pady=(16, 0))
+
+    # --- Step 0: what a file should look like -----------------------------------
+
+    def build_example(self, parent, show):
+        """The "What your file should look like" panel, open or closed."""
+        box = widgets.panel(parent)
+        box.pack(fill="x", pady=(16, 0))
+        top = tk.Frame(box, background=widgets.SURFACE)
+        top.pack(fill="x")
+        self.example_button = ttk.Button(top, command=self.toggle_example)
+        self.example_button.pack(side="right", anchor="n", padx=(10, 0))
+        widgets.text(top, EXAMPLE_HEADING, font=widgets.HEADING)
+
+        self.example_body = tk.Frame(box, background=widgets.SURFACE)
+        self.example_table = None
+        try:
+            header, rows = importer.example_rows()
+        except ImportFileError as error:        # the sample file is missing or damaged
+            widgets.text(self.example_body, f"The example couldn't be shown: {error} See the "
+                                            "README's section on bank files.",
+                         color=widgets.MUTED, pady=(6, 0))
+        else:
+            widgets.text(self.example_body, EXAMPLE_INTRO, color=widgets.MUTED, pady=(4, 8))
+            self.example_table = file_table(self.example_body, header, rows)
+            self.example_table.pack(anchor="w")
+            for rule in EXAMPLE_RULES:
+                widgets.text(self.example_body, f"•  {rule}", pady=(6, 0))
+            save = tk.Frame(self.example_body, background=widgets.SURFACE)
+            save.pack(fill="x", pady=(12, 0))
+            ttk.Button(save, text="Save an example file...",
+                       command=self.save_example_file).pack(side="left", anchor="n")
+            widgets.WrapLabel(save, text=EXAMPLE_SAVE_NOTE, font=widgets.SMALL,
+                              color=widgets.MUTED).pack(side="left", fill="x", expand=True,
+                                                        padx=(10, 0))
+            self.example_saved = tk.Frame(self.example_body, background=widgets.SURFACE)
+            self.example_saved.pack(fill="x")
+        self.example_shown = not show            # toggle_example flips it to `show`
+        self.toggle_example()
+
+    def toggle_example(self):
+        """Open or close the example."""
+        self.example_shown = not self.example_shown
+        if self.example_shown:
+            self.example_body.pack(fill="x")
+            self.example_button.configure(text="Hide example")
+        else:
+            self.example_body.pack_forget()
+            self.example_button.configure(text="Show example")
+
+    def ask_save_file(self):
+        """
+        The save dialog for the example file. Returns the chosen path, or "" if
+        cancelled. (The tests replace it, like app.ask_open_file.)
+        """
+        documents = Path.home() / "Documents"
+        return filedialog.asksaveasfilename(
+            parent=self, title="Save an example file", initialfile=EXAMPLE_FILE_NAME,
+            initialdir=str(documents if documents.is_dir() else Path.home()),
+            defaultextension=".csv", filetypes=[("CSV files", "*.csv")])
+
+    def save_example_file(self):
+        """Save the example rows as a CSV file where the owner chooses."""
+        chosen = self.ask_save_file()
+        if not chosen:
+            return                                  # the owner closed the save dialog
+        path = Path(chosen)
+        try:
+            count = importer.write_example_file(path)
+        except ImportFileError as error:
+            self.app.show_error("The example file couldn't be saved", str(error))
+            return
+        except OSError as error:
+            self.app.show_error("The example file couldn't be saved",
+                                f"{path.name}: {error.strerror or error}.")
+            return
+        for child in self.example_saved.winfo_children():
+            child.destroy()
+        widgets.level_line(self.example_saved, "good",
+                           f"Saved {path.name} ({count} example rows) in {path.parent}.",
+                           font=widgets.BOLD, pady=(10, 0))
 
     # --- Step 1: choose the file ----------------------------------------------
 
@@ -112,6 +241,8 @@ class ImportPage(tk.Frame):
         self.header = header
         self.preview_rows = rows
         self.report = None
+        if self.example_shown:
+            self.toggle_example()       # close the example, so the next step is in view
         self.show_columns()
 
     # --- Step 2: match the columns ---------------------------------------------

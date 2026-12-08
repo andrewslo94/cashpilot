@@ -1625,3 +1625,52 @@ the windowed app, and update the documents for it.
   what the professor will actually use. The terminal results stay as extra evidence.
 - **The screenshots are now of the window,** because that's what the professor and an owner
   will see. Terminal screenshots aren't needed; their results are quoted instead.
+
+## 2026-12-08 - Step 21a: An example of a good bank file on the Import page
+
+**What I asked the coding agent to do:** I tried the app as a new user and worried it could
+still be confusing. I asked: "Do you think it would be smart to show examples on the actual app
+itself what the transactions and any other thing where you need to input data should actually
+look like, so it will function correctly". The agent checked the app first: most typing boxes
+already had "e.g." hints, but the Import page didn't show what a good file looks like until
+after you picked one. I said yes to its plan. It was split like earlier steps: **21a** is the
+Import page example; **21b** adds the missing "e.g." hints in the other forms.
+
+**What was built:**
+- **`cashpilot/importer.py`:** `example_rows()` gives the column names and first 8 rows of the
+  sample coffee shop's file (date, description, amount, counterparty). `write_example_file()`
+  saves them as a CSV file.
+- **The Import page** (`gui/import_page.py`) has a new **"What your file should look like"**
+  panel:
+  - the example rows in a small table that looks like a spreadsheet (row numbers, column names
+    in row 1, lines around the cells, amounts right-aligned)
+  - four short rules: what every row needs; money in positive and money out negative (or
+    Money in / Money out columns); the date and amount formats; and that the column names
+    don't have to match
+  - **Save an example file...**: a normal save dialog (Documents by default), then a green
+    "Saved ... in ..." line
+  - The panel is open when the business has no transactions yet, and closed (**Show example**)
+    once it has some. It closes by itself after you choose a file, so the next step is in
+    view.
+- **Tests:** 3 importer tests and 5 window tests. The layout check now covers 28 screens and
+  makes sure the table fits at the smallest window size. 479 tests pass.
+- **README:** the import section describes the example and the save button.
+
+**What I checked, tested, or changed myself:** _(fill in after testing)_
+
+**Problems/bugs and fixes:**
+- **Two test mistakes, not app bugs.** One test compared the saved file's text, but Python
+  changes Windows-style line endings when reading text, so it now compares the raw bytes. The
+  other expected hidden widgets to disappear from the list of texts on screen; they're only
+  hidden, not deleted, so it now checks whether the example is shown.
+- **The width was measured, not guessed.** At the smallest window size the table is 524 pixels
+  wide with 585 available, and the layout test now fails if it ever gets too wide.
+
+**Decisions made and why:**
+- **The example rows come from the sample coffee shop's file, not made-up rows,** so the
+  example is never invented, always matches the samples, and is tested to import cleanly
+  (8 rows, none skipped).
+- **Only the columns most owners need** (date, description, amount, customer or vendor) are in
+  the example. Account is optional and left out to keep it simple.
+- **Open for new businesses, closed after that,** so it helps the first time without adding
+  reading every month (the Brain Fry idea: don't add to the owner's load).

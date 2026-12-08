@@ -354,6 +354,46 @@ class TestColumnMatching(ImporterTestCase):
                                 ["2026-11-04", "X", "-3"]])
 
 
+class TestExampleFile(ImporterTestCase):
+    """The example of a good file that the windowed app shows and can save."""
+
+    def test_example_rows_come_from_the_sample_coffee_shop(self):
+        header, rows = importer.example_rows()
+        self.assertEqual(header, ["date", "description", "amount", "counterparty"])
+        self.assertEqual(len(rows), importer.EXAMPLE_ROW_COUNT)
+        # The first two rows of sample_data/riverbend_coffee_transactions.csv.
+        self.assertEqual(rows[0], ["2025-06-01", "SQUARE DEPOSIT", "1540.65", ""])
+        self.assertEqual(rows[1], ["2025-06-01", "RENT - MILLRACE PROPERTIES LLC", "-4800.00",
+                                   "Millrace Properties LLC"])
+        # It shows both money in (positive) and money out (negative).
+        amounts = [float(row[2]) for row in rows]
+        self.assertTrue(any(amount > 0 for amount in amounts))
+        self.assertTrue(any(amount < 0 for amount in amounts))
+
+    def test_saved_example_file_imports_cleanly(self):
+        destination = self.tmp / "CashPilot example.csv"
+        self.assertEqual(importer.write_example_file(destination), importer.EXAMPLE_ROW_COUNT)
+        # The csv module ends lines with \r\n, as Excel does.
+        self.assertTrue(destination.read_bytes().startswith(
+            b"date,description,amount,counterparty\r\n2025-06-01,SQUARE DEPOSIT,1540.65,\r\n"))
+        report = importer.check_file(destination, [])
+        self.assertEqual((report["rows_read"], len(report["transactions"]), report["skipped"],
+                          report["duplicates"]), (importer.EXAMPLE_ROW_COUNT,
+                                                  importer.EXAMPLE_ROW_COUNT, 0, 0))
+        self.assertEqual(report["ignored_columns"], [])
+        self.assertEqual(report["transactions"][1]["counterparty"], "Millrace Properties LLC")
+
+    def test_a_missing_or_different_sample_file(self):
+        with self.assertRaises(importer.ImportFileError) as context:
+            importer.example_rows(self.tmp / "missing.csv")
+        self.assertIn("File not found", str(context.exception))
+        no_names = self.write_file("date,description,amount\n2026-11-02,RENT,-100\n")
+        with self.assertRaises(importer.ImportFileError) as context:
+            importer.write_example_file(self.tmp / "example.csv", source=no_names)
+        self.assertEqual(str(context.exception), "bank.csv has no 'counterparty' column.")
+        self.assertFalse((self.tmp / "example.csv").exists())     # nothing half-written
+
+
 class TestDuplicatesAndSaving(ImporterTestCase):
 
     def test_same_transaction_in_either_date_format_is_a_duplicate(self):

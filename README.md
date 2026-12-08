@@ -228,8 +228,17 @@ Every planted issue and the result CashPilot should give is listed in
 ## Importing your own bank data (CSV format)
 
 Download your transactions from your bank's website as a **CSV** file (look for "Export" or
-"Download"). Set up your business on the start screen, then click **Import a bank file** and
-choose the file. Nothing is saved until you've checked it:
+"Download"). Set up your business on the start screen, then click **Import a bank file**.
+
+Not sure what your file should look like? The import page shows **"What your file should look
+like"**: the first rows of the sample coffee shop's file as Excel or Numbers would show them,
+and the few rules a file has to follow. **Save an example file...** saves those rows as a CSV
+file, so you can open it in Excel or Numbers to see the layout, or replace the rows with your
+own transactions and import it. The example is open until your business has transactions;
+after that, click **Show example**.
+
+Then click **Choose a CSV file...** and pick your file. Nothing is saved until you've checked
+it:
 
 1. **Match your columns.** CashPilot guesses which column holds what from the column names,
    and shows an example from your file next to each guess. Change any that look wrong.
@@ -286,7 +295,7 @@ With the virtual environment on, from the project folder:
 python -m unittest discover tests
 ```
 
-Expected result: `Ran 471 tests ... OK` (about 35 seconds: drawing charts and making reports
+Expected result: `Ran 479 tests ... OK` (about 35 seconds: drawing charts and making reports
 takes a moment). The tests:
 
 - check the finance formulas against textbook answers (loan payment, NPV, IRR)

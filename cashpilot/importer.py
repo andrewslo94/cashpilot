@@ -25,6 +25,8 @@ The file format (also in the README):
   - date: YYYY-MM-DD or MM/DD/YYYY.
   - If the names can't be matched automatically, the owner can choose which
     column holds what (check_file's `columns`); the windowed app does this.
+  - example_rows() and write_example_file() give an example of a good file,
+    taken from the sample coffee shop's data, for the windowed app to show.
 
 Problems never crash the program:
   - A problem with the whole file (not found, not a .csv, empty, a required
@@ -97,6 +99,15 @@ NOT_A_NUMBER = "amount is not a number"
 ZERO_AMOUNT = "zero amount"
 ROW_PROBLEMS = [MISSING_DATE, INVALID_DATE, BLANK_DESCRIPTION,
                 MISSING_AMOUNT, NOT_A_NUMBER, ZERO_AMOUNT]
+
+# The example of a good file, shown on the windowed app's import page and
+# saved by its "Save an example file" button: the first rows of the sample
+# coffee shop's file (SIMULATED data), keeping the columns most owners need.
+# Taking them from the sample file means the example is never made up, and it
+# always imports cleanly (a test checks this).
+EXAMPLE_SOURCE = storage.SAMPLE_DATA_DIR / "riverbend_coffee_transactions.csv"
+EXAMPLE_COLUMNS = ["date", "description", "amount", "counterparty"]
+EXAMPLE_ROW_COUNT = 8
 
 # A number with commas between groups of three digits, like "1,234.56".
 # Anything else with a comma (like the European "1.234,56") is rejected rather
@@ -227,6 +238,38 @@ def read_preview(path, count=3):
     if not rows:
         raise ImportFileError(f"{path.name} is empty.")
     return [cell.strip() for cell in rows[0][1]], [cells for _number, cells in rows[1:count + 1]]
+
+
+def example_rows(source=EXAMPLE_SOURCE, count=EXAMPLE_ROW_COUNT):
+    """
+    An example of a file CashPilot can import, as (column names, rows): the
+    first `count` rows of the sample coffee shop's file, with only the
+    EXAMPLE_COLUMNS. Raises ImportFileError if that file can't be read or
+    doesn't have those columns.
+    """
+    header, rows = read_preview(source, count)
+    missing = [name for name in EXAMPLE_COLUMNS if name not in header]
+    if missing:
+        raise ImportFileError(f"{Path(source).name} has no '{missing[0]}' column.")
+    positions = [header.index(name) for name in EXAMPLE_COLUMNS]
+    return list(EXAMPLE_COLUMNS), [[cells[position].strip() if position < len(cells) else ""
+                                    for position in positions] for cells in rows]
+
+
+def write_example_file(destination, source=EXAMPLE_SOURCE, count=EXAMPLE_ROW_COUNT):
+    """
+    Save the example (example_rows) as a CSV file at `destination`, for the
+    owner to open in Excel or Numbers: to see the layout, or to replace the
+    rows with their own transactions. Returns the number of example rows.
+    Raises ImportFileError if the sample file can't be read, and OSError if
+    the new file can't be written (for example, a folder without permission).
+    """
+    header, rows = example_rows(source, count)
+    with open(destination, "w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(header)
+        writer.writerows(rows)
+    return len(rows)
 
 
 def guess_columns(header):

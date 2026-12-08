@@ -24,8 +24,8 @@ from tkinter import ttk
 from unittest import mock
 
 import app
-from cashpilot import (categorizer, decisions, forecast, glossary, insights, profile, risk,
-                       scenarios, statements, storage)
+from cashpilot import (categorizer, decisions, forecast, glossary, importer, insights, profile,
+                       risk, scenarios, statements, storage)
 from cashpilot.profile import ProfileError
 from cashpilot.storage import StorageError
 from gui import (activity_page, afford_page, attention_page, cash_page, check_in_page,
@@ -455,6 +455,76 @@ class TestImportPage(WindowTest):
         self.click("Choose a CSV file...")
         self.assertEqual(self.errors[0][0], "That file couldn't be imported")
         self.assertIn("notes.txt is not a .csv file", self.errors[0][1])
+
+    def page(self):
+        return self.app.content.winfo_children()[0]
+
+    def test_the_example_for_a_new_business(self):
+        page = self.page()
+        self.assertTrue(page.example_shown)           # no transactions yet, so it's open
+        shown = self.shown()
+        for text in [import_page.EXAMPLE_HEADING, import_page.EXAMPLE_INTRO, "Hide example",
+                     "Save an example file...", import_page.EXAMPLE_SAVE_NOTE]:
+            self.assertIn(text, shown)
+        for rule in import_page.EXAMPLE_RULES:
+            self.assertIn(f"•  {rule}", shown)
+        # The table: row numbers, the column names in row 1, then the sample's first rows.
+        cells = texts(page.example_table)
+        self.assertEqual(cells[:5], ["1", "date", "description", "amount", "counterparty"])
+        # (texts() leaves out blank cells, like the deposit's empty counterparty.)
+        self.assertEqual(cells[5:15], ["2", "2025-06-01", "SQUARE DEPOSIT", "1540.65",
+                                       "3", "2025-06-01", "RENT - MILLRACE PROPERTIES LLC",
+                                       "-4800.00", "Millrace Properties LLC", "4"])
+        self.assertIn(str(importer.EXAMPLE_ROW_COUNT + 1), cells)       # the last row number
+        self.assertNotIn(str(importer.EXAMPLE_ROW_COUNT + 2), cells)
+        self.click("Hide example")
+        self.assertEqual((page.example_shown, page.example_body.winfo_manager()), (False, ""))
+        self.click("Show example")
+        self.assertEqual(page.example_body.winfo_manager(), "pack")
+
+    def test_choosing_a_file_closes_the_example(self):
+        page = self.choose("bank_export.csv", BANK_FILE)
+        self.assertFalse(page.example_shown)
+        self.assertEqual(len(buttons(self.root, "Show example")), 1)
+
+    def test_closed_once_there_are_transactions(self):
+        self.answer = "open"
+        self.app.show_start()
+        self.app.open_sample("riverbend_coffee")
+        self.click("Import a bank file")
+        page = self.page()
+        self.assertEqual((page.example_shown, page.example_body.winfo_manager()), (False, ""))
+        self.click("Show example")
+        self.assertEqual((page.example_shown, page.example_body.winfo_manager()), (True, "pack"))
+
+    def test_saving_the_example_file_then_importing_it(self):
+        page = self.page()
+        page.ask_save_file = lambda: ""                # the owner closed the save dialog
+        self.click("Save an example file...")
+        self.assertEqual(self.errors, [])
+        destination = self.businesses / "My example.csv"
+        page.ask_save_file = lambda: str(destination)
+        self.click("Save an example file...")
+        self.assertIn(f"Saved My example.csv (8 example rows) in {self.businesses}.",
+                      self.shown())
+        self.choose("My example.csv", destination.read_text(encoding="utf-8"))
+        self.click("Check the file")
+        self.assertIn("Ready to import: 8", self.shown())
+        self.assertIn("Skipped: 0", self.shown())
+
+    def test_example_file_problems(self):
+        page = self.page()
+        page.ask_save_file = lambda: str(self.businesses / "no such folder" / "example.csv")
+        self.click("Save an example file...")
+        self.assertEqual(self.errors, [("The example file couldn't be saved",
+                                        "example.csv: No such file or directory.")])
+        with mock.patch.object(import_page.importer, "example_rows",
+                               side_effect=import_page.ImportFileError("x.csv is empty.")):
+            self.click("Home")
+            self.click("Import a bank file")
+        self.assertIn("The example couldn't be shown: x.csv is empty. See the README's section "
+                      "on bank files.", self.shown())
+        self.assertEqual(buttons(self.root, "Save an example file..."), [])
 
     def test_home_buttons_lead_here(self):
         for button_text in ("Import", "Import a bank file"):
@@ -1592,6 +1662,15 @@ def measure_layout(businesses_dir):
     page.choose_file()
     page.check_file()
     results["import: columns and summary"] = cut_off()
+    window.open_business(profile.create_business(
+        profile.new_profile("Corner Cafe", "coffee_shop", 1000, "2026-10-31"),
+        Path(businesses_dir)))
+    window.show_page("import")
+    cut = cut_off()
+    table = window.content.winfo_children()[0].example_table
+    if table.winfo_reqwidth() > table.winfo_width() + 2:
+        cut.append("(the example file's table is wider than the page)")
+    results["import: the example, for a new business"] = cut
     window.ask_choice = lambda heading, message, options: "open"
     window.show_start()
     window.open_sample("riverbend_coffee")
@@ -1675,7 +1754,7 @@ class TestLayout(unittest.TestCase):
                 self.fail("The layout check didn't finish within 2 minutes.")
         self.assertEqual(finished.returncode, 0, finished.stderr)
         results = json.loads(finished.stdout.strip().splitlines()[-1])
-        self.assertEqual(len(results), 27)
+        self.assertEqual(len(results), 28)
         for screen, cut in results.items():
             self.assertEqual(cut, [], screen)
 
